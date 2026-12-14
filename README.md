@@ -1,6 +1,6 @@
 # Visit Flow
 
-Prototype manajemen rencana dan realisasi kunjungan lapangan (B2G dan B2B) dalam monorepo TypeScript. Seluruh data entitas, akun, dan aktivitas pada proyek ini bersifat **fiktif** dan tidak menggunakan kode, data, desain, API, kredensial, maupun resource internal MabelHub.
+Prototype manajemen rencana dan realisasi kunjungan lapangan (B2G dan B2B) dalam monorepo TypeScript. Seluruh data entitas, akun, dan aktivitas pada proyek ini bersifat **fiktif** dan tidak menggunakan kode, data, desain, API, kredensial, maupun resource internal MabelHub. Monorepo dipilih agar memudahkan dan mengefisienkan dalam mengelola kode, baik frontend maupun backend.
 
 ## Prasyarat
 
@@ -49,6 +49,7 @@ NODE_ENV=production pnpm --filter @visit-flow/api start
 ```
 
 Untuk frontend (`apps/web/dist/`):
+
 - Dapat diuji lokal dengan `pnpm --filter @visit-flow/web preview`
 - Untuk server production (mis. Nginx/Caddy), sajikan file statis dari `apps/web/dist/` dengan fallback SPA ke `index.html` dan proxy path `/api` ke server NestJS (`http://localhost:3000`).
 
