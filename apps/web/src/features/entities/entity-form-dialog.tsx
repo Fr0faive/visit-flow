@@ -37,12 +37,14 @@ interface EntityFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingEntity: EntityOption | null;
+  onCreated?: (entity: EntityOption) => void;
 }
 
 export function EntityFormDialog({
   open,
   onOpenChange,
   editingEntity,
+  onCreated,
 }: EntityFormDialogProps) {
   const createMutation = useCreateEntityMutation();
   const updateMutation = useUpdateEntityMutation();
@@ -88,8 +90,9 @@ export function EntityFormDialog({
         await updateMutation.mutateAsync({ id: editingEntity.id, input: values });
         toast.success(`Entitas ${values.name} berhasil diperbarui.`);
       } else {
-        await createMutation.mutateAsync(values);
+        const created = await createMutation.mutateAsync(values);
         toast.success(`Entitas ${values.name} berhasil ditambahkan.`);
+        onCreated?.(created);
       }
       onOpenChange(false);
     } catch (err) {

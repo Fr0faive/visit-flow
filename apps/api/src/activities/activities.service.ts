@@ -3,10 +3,8 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  UnprocessableEntityException,
 } from "@nestjs/common";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { z } from "zod";
 import type {
   ActivityDto,
   ActivityStatsResponse,
@@ -19,8 +17,6 @@ import type {
 import { DB, type Database } from "../db/db.module";
 import { activities, entities, users } from "../db/schema";
 import { buildActivityWhere } from "./activities.filter";
-
-const uuidSchema = z.string().uuid();
 
 function isPgUniqueViolation(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
@@ -43,9 +39,9 @@ export class ActivitiesService {
 
     const sortColumnMap = {
       visitDate: activities.visitDate,
-      entityName: activities.entityName,
-      segment: activities.segment,
-      region: activities.entityRegion,
+      entityName: entities.name,
+      segment: entities.segment,
+      region: entities.region,
       status: activities.status,
       salesName: users.name,
     } as const;
@@ -58,10 +54,10 @@ export class ActivitiesService {
       .select({
         id: activities.id,
         entityId: activities.entityId,
-        entityName: activities.entityName,
-        entityType: activities.entityType,
-        region: activities.entityRegion,
-        segment: activities.segment,
+        entityName: entities.name,
+        entityType: entities.type,
+        region: entities.region,
+        segment: entities.segment,
         visitDate: activities.visitDate,
         status: activities.status,
         salesId: activities.salesId,
@@ -70,6 +66,7 @@ export class ActivitiesService {
       })
       .from(activities)
       .innerJoin(users, eq(activities.salesId, users.id))
+      .innerJoin(entities, eq(activities.entityId, entities.id))
       .where(whereClause)
       .orderBy(orderExpr, desc(activities.createdAt))
       .limit(limit)
@@ -82,6 +79,7 @@ export class ActivitiesService {
         notVisited: sql<number>`count(*) filter (where ${activities.status} = 'NOT_VISITED')::int`,
       })
       .from(activities)
+      .innerJoin(entities, eq(activities.entityId, entities.id))
       .where(whereClause);
 
     const data: ActivityDto[] = rows.map((row) => ({
@@ -119,35 +117,38 @@ export class ActivitiesService {
         total: sql<number>`count(*)::int`,
       })
       .from(activities)
+      .innerJoin(entities, eq(activities.entityId, entities.id))
       .where(whereClause)
       .groupBy(monthExpr)
       .orderBy(monthExpr);
 
     const bySegment = await this.db
       .select({
-        segment: activities.segment,
+        segment: entities.segment,
         visited: sql<number>`count(*) filter (where ${activities.status} = 'VISITED')::int`,
         notVisited: sql<number>`count(*) filter (where ${activities.status} = 'NOT_VISITED')::int`,
         total: sql<number>`count(*)::int`,
       })
       .from(activities)
+      .innerJoin(entities, eq(activities.entityId, entities.id))
       .where(whereClause)
-      .groupBy(activities.segment)
-      .orderBy(activities.segment);
+      .groupBy(entities.segment)
+      .orderBy(entities.segment);
 
     const totalExpr = sql<number>`count(*)::int`;
     const topEntities = await this.db
       .select({
-        entityName: activities.entityName,
-        entityType: activities.entityType,
+        entityName: entities.name,
+        entityType: entities.type,
         visited: sql<number>`count(*) filter (where ${activities.status} = 'VISITED')::int`,
         notVisited: sql<number>`count(*) filter (where ${activities.status} = 'NOT_VISITED')::int`,
         total: totalExpr,
       })
       .from(activities)
+      .innerJoin(entities, eq(activities.entityId, entities.id))
       .where(whereClause)
-      .groupBy(activities.entityName, activities.entityType)
-      .orderBy(desc(totalExpr), activities.entityName)
+      .groupBy(entities.name, entities.type)
+      .orderBy(desc(totalExpr), entities.name)
       .limit(10);
 
     return { byMonth, bySegment, topEntities };
@@ -157,17 +158,16 @@ export class ActivitiesService {
     input: CreateActivityInput,
     currentUser: UserDto,
   ): Promise<ActivityDto> {
-    const entity = await this.resolveEntitySnapshot(input.entityId);
+    const [entity] = await this.db
+      .select()
+      .from(entities)
+      .where(eq(entities.id, input.entityId))
+      .limit(1);
 
-    if (entity.segment !== input.segment) {
-      throw new UnprocessableEntityException({
-        message: "Segmen tidak sesuai dengan segmen entitas yang dipilih",
-        errors: [
-          {
-            field: "segment",
-            message: `Entitas ini terdaftar pada segmen ${entity.segment}`,
-          },
-        ],
+    if (!entity) {
+      throw new NotFoundException({
+        message: "Entitas tidak ditemukan",
+        errors: [{ field: "entityId", message: "Entitas tidak ditemukan" }],
       });
     }
 
@@ -175,11 +175,7 @@ export class ActivitiesService {
       const [inserted] = await this.db
         .insert(activities)
         .values({
-          entityId: entity.entityId,
-          entityName: entity.entityName,
-          entityType: entity.entityType,
-          entityRegion: entity.entityRegion,
-          segment: entity.segment,
+          entityId: entity.id,
           visitDate: input.visitDate,
           status: "NOT_VISITED",
           salesId: currentUser.id,
@@ -189,10 +185,10 @@ export class ActivitiesService {
       return {
         id: inserted.id,
         entityId: inserted.entityId,
-        entityName: inserted.entityName,
-        entityType: inserted.entityType,
-        region: inserted.entityRegion,
-        segment: inserted.segment,
+        entityName: entity.name,
+        entityType: entity.type,
+        region: entity.region,
+        segment: entity.segment,
         visitDate: inserted.visitDate,
         status: inserted.status,
         salesId: inserted.salesId,
@@ -240,6 +236,12 @@ export class ActivitiesService {
       throw new NotFoundException("Aktivitas kunjungan tidak ditemukan");
     }
 
+    const [entity] = await this.db
+      .select()
+      .from(entities)
+      .where(eq(entities.id, updated.entityId))
+      .limit(1);
+
     const [salesUser] = await this.db
       .select({ name: users.name })
       .from(users)
@@ -249,80 +251,15 @@ export class ActivitiesService {
     return {
       id: updated.id,
       entityId: updated.entityId,
-      entityName: updated.entityName,
-      entityType: updated.entityType,
-      region: updated.entityRegion,
-      segment: updated.segment,
+      entityName: entity?.name ?? "-",
+      entityType: entity?.type ?? "-",
+      region: entity?.region ?? "-",
+      segment: entity?.segment ?? "B2G",
       visitDate: updated.visitDate,
       status: updated.status,
       salesId: updated.salesId,
       salesName: salesUser?.name ?? currentUser.name,
       visitedAt: updated.visitedAt ? updated.visitedAt.toISOString() : null,
-    };
-  }
-
-  private async resolveEntitySnapshot(entityId: string): Promise<{
-    entityId: string | null;
-    entityName: string;
-    entityType: string;
-    entityRegion: string;
-    segment: "B2G" | "B2B";
-  }> {
-    if (entityId.startsWith("history:")) {
-      const historyActivityId = entityId.slice("history:".length);
-      if (!uuidSchema.safeParse(historyActivityId).success) {
-        throw new NotFoundException({
-          message: "Entitas tidak ditemukan",
-          errors: [{ field: "entityId", message: "Entitas tidak ditemukan" }],
-        });
-      }
-
-      const [hist] = await this.db
-        .select({
-          entityName: activities.entityName,
-          entityType: activities.entityType,
-          entityRegion: activities.entityRegion,
-          segment: activities.segment,
-        })
-        .from(activities)
-        .where(eq(activities.id, historyActivityId))
-        .limit(1);
-
-      if (!hist) {
-        throw new NotFoundException({
-          message: "Entitas tidak ditemukan",
-          errors: [{ field: "entityId", message: "Entitas tidak ditemukan" }],
-        });
-      }
-
-      return {
-        entityId: null,
-        entityName: hist.entityName,
-        entityType: hist.entityType,
-        entityRegion: hist.entityRegion,
-        segment: hist.segment,
-      };
-    }
-
-    const [master] = await this.db
-      .select()
-      .from(entities)
-      .where(eq(entities.id, entityId))
-      .limit(1);
-
-    if (!master) {
-      throw new NotFoundException({
-        message: "Entitas tidak ditemukan",
-        errors: [{ field: "entityId", message: "Entitas tidak ditemukan" }],
-      });
-    }
-
-    return {
-      entityId: master.id,
-      entityName: master.name,
-      entityType: master.type,
-      entityRegion: master.region,
-      segment: master.segment,
     };
   }
 }

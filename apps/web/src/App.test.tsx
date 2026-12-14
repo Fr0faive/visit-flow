@@ -119,6 +119,25 @@ const server = setupServer(
     ]);
   }),
 
+  http.post("/api/entities", async ({ request }) => {
+    const body = (await request.json()) as {
+      name: string;
+      type: string;
+      segment: "B2G" | "B2B";
+      region: string;
+    };
+    const created: EntityOption = {
+      id: `ent-00${entityCatalog.length + 1}`,
+      name: body.name,
+      type: body.type,
+      segment: body.segment,
+      region: body.region,
+      source: "master",
+    };
+    entityCatalog.push(created);
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
   http.get("/api/entities", ({ request }) => {
     const url = new URL(request.url);
     const search = (url.searchParams.get("search") ?? "").toLowerCase();
@@ -208,7 +227,7 @@ const server = setupServer(
       entityName: entity.name,
       entityType: entity.type,
       region: entity.region,
-      segment: body.segment,
+      segment: entity.segment,
       visitDate: body.visitDate,
       status: "NOT_VISITED",
       salesId: demoAdmin.id,
@@ -368,5 +387,31 @@ describe("Visit Flow UI", () => {
       ).not.toBeInTheDocument();
     });
     expect(screen.getByText("Jakarta Selatan")).toBeInTheDocument();
+  });
+
+  it("dapat menambah entitas baru langsung dari form Tambah Rencana dan otomatis terpilih", async () => {
+    const user = userEvent.setup();
+    renderApp("/activities");
+
+    await screen.findByText("Melati");
+    await user.click(screen.getByRole("button", { name: "Tambah Rencana" }));
+
+    await user.click(screen.getByRole("button", { name: "Entitas Baru" }));
+    expect(
+      await screen.findByRole("heading", { name: "Tambah Entitas" }),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Nama Entitas/i), "Klinik Baru");
+    await user.type(screen.getByLabelText(/Wilayah/i), "Bandung");
+    await user.click(screen.getByRole("button", { name: "Simpan" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Tambah Entitas" }),
+      ).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Simpan Rencana" }));
+    expect(await screen.findByText("Klinik Baru")).toBeInTheDocument();
   });
 });

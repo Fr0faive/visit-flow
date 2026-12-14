@@ -15,6 +15,13 @@
       "when": 1797223225123,
       "tag": "0001_fluffy_starfox",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797239273287,
+      "tag": "0002_majestic_impossible_man",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { and, eq, gte, ilike, lte, type SQL } from "drizzle-orm";
 import type { ListActivitiesQuery, UserDto } from "@visit-flow/shared";
-import { activities } from "../db/schema";
+import { activities, entities } from "../db/schema";
 
 function escapeLike(value: string): string {
   return value.replace(/[%_\\]/g, "\\$&");
@@ -43,7 +43,7 @@ export function buildActivityWhere(
     conditions.push(eq(activities.salesId, filter.salesId));
   }
   if (filter.segment) {
-    conditions.push(eq(activities.segment, filter.segment));
+    conditions.push(eq(entities.segment, filter.segment));
   }
   if (filter.status) {
     conditions.push(eq(activities.status, filter.status));
@@ -56,7 +56,7 @@ export function buildActivityWhere(
   }
   if (filter.search) {
     conditions.push(
-      ilike(activities.entityName, `%${escapeLike(filter.search)}%`),
+      ilike(entities.name, `%${escapeLike(filter.search)}%`),
     );
   }
 

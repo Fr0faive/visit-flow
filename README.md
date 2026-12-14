@@ -1,6 +1,6 @@
 # Visit Flow
 
-Prototype manajemen rencana dan realisasi kunjungan lapangan (B2G dan B2B) dalam monorepo TypeScript. Seluruh data entitas, akun, dan aktivitas pada proyek ini bersifat **fiktif**.
+Prototype manajemen rencana dan realisasi kunjungan lapangan (B2G dan B2B) dalam monorepo TypeScript. Seluruh data entitas, akun, dan aktivitas pada proyek ini bersifat **fiktif** dan tidak menggunakan kode, data, desain, API, kredensial, maupun resource internal MabelHub.
 
 ## Prasyarat
 
@@ -35,15 +35,15 @@ Script lain yang tersedia:
 - `pnpm test` : menjalankan seluruh unit test, HTTP e2e test API, dan UI test frontend dengan Vitest
 - `pnpm db:generate` : menghasilkan file migrasi Drizzle dari `apps/api/src/db/schema.ts`
 
-## Akun Demo
+## Akun Demo & Data Seed
 
-Seluruh akun demo menggunakan password yang sama: `demo1234` (di-hash dengan `argon2` saat `pnpm db:seed`).
+`pnpm db:seed` mengisi **3 akun demo** (password `demo1234`, di-hash `argon2`), **7 entitas master**, dan **8 rencana kunjungan** (5 untuk `sales1`, 3 untuk `sales2`):
 
-| Role    | Nama              | Email              | Password   | Akses                                                                            |
-| ------- | ----------------- | ------------------ | ---------- | -------------------------------------------------------------------------------- |
-| `ADMIN` | Admin Operasional | `admin@demo.test`  | `demo1234` | Melihat & memperbarui seluruh kunjungan, filter per Sales, kelola master Entitas |
-| `SALES` | Raka Pratama      | `sales1@demo.test` | `demo1234` | Hanya melihat & memperbarui kunjungan miliknya sendiri                           |
-| `SALES` | Nadia Kusuma      | `sales2@demo.test` | `demo1234` | Hanya melihat & memperbarui kunjungan miliknya sendiri                           |
+| Role    | Nama              | Email              | Password   | Akses                                                                                |
+| ------- | ----------------- | ------------------ | ---------- | ------------------------------------------------------------------------------------ |
+| `ADMIN` | Admin Operasional | `admin@demo.test`  | `demo1234` | Melihat & memperbarui seluruh kunjungan, filter per Sales, kelola Entitas & Pengguna |
+| `SALES` | Raka Pratama      | `sales1@demo.test` | `demo1234` | Hanya melihat & memperbarui kunjungan miliknya sendiri                               |
+| `SALES` | Nadia Kusuma      | `sales2@demo.test` | `demo1234` | Hanya melihat & memperbarui kunjungan miliknya sendiri                               |
 
 ## Struktur Monorepo
 
@@ -54,8 +54,8 @@ visit-flow/
 │  │  ├─ drizzle/     # SQL migration files (users, entities, activities, refresh_tokens)
 │  │  ├─ src/
 │  │  │  ├─ auth/        # Login/refresh/logout/me, JWT + refresh token httpOnly cookie, AuthGuard & RolesGuard
-│  │  │  ├─ users/       # Endpoint daftar sales (?search=) khusus ADMIN
-│  │  │  ├─ entities/    # Master entitas CRUD (ADMIN) + fallback riwayat tanpa duplikat
+│  │  │  ├─ users/       # CRUD pengguna & role + daftar sales (?search=) khusus ADMIN
+│  │  │  ├─ entities/    # Master entitas CRUD (ADMIN) + list/pagination
 │  │  │  ├─ activities/  # Filter SQL, sorting, pagination, summary, stats chart, tambah & toggle status
 │  │  │  ├─ common/      # ZodValidationPipe & HttpExceptionFilter
 │  │  │  └─ db/          # Schema Drizzle, migrator, seed fiktif
@@ -63,9 +63,9 @@ visit-flow/
 │  └─ web/            # React + Vite + Tailwind v4 + shadcn/ui + ApexCharts
 │     └─ src/
 │        ├─ components/    # AppShell (sidebar) & komponen shadcn/ui
-│        ├─ features/      # Auth context, filters (async sales search), table (sorting + pagination), create dialog, entities CRUD
+│        ├─ features/      # Auth context, filters (async sales search), table (sorting + pagination), create dialog, entities & users CRUD
 │        ├─ lib/           # API client (auto-refresh on 401) & helper tanggal lokal
-│        └─ pages/         # LoginPage, DashboardPage (ApexCharts + filter), VisitsPage, EntitiesPage
+│        └─ pages/         # LoginPage, DashboardPage (ApexCharts + filter), VisitsPage, EntitiesPage, UsersPage
 ├─ packages/
 │  └─ shared/         # Zod schema validasi & DTO TypeScript bersama (API + Web)
 └─ docker-compose.yml
@@ -74,15 +74,16 @@ visit-flow/
 ## Fitur Utama
 
 - **Sidebar Navigation**:
-  - **Dashboard** (`/`): Filter terpadu, kartu ringkasan, 3 chart interaktif (`react-apexcharts`: Realisasi per Bulan, Realisasi per Segmen B2G vs B2B, 10 Entitas dengan Kunjungan Terbanyak), serta daftar aktivitas terbaru.
-  - **Aktivitas** (`/activities`): Daftar kunjungan dengan filter URL-synced (pencarian entitas debounced, segmen, status, rentang tanggal inklusif, async search Sales untuk Admin), sorting kolom tabel, pagination, tambah rencana kunjungan, dan toggle status `VISITED` / `NOT_VISITED`.
-  - **Entitas** (`/entities`): Manajemen master data entitas (cari, filter segmen, tambah/edit/hapus khusus `ADMIN`).
+  - **Dashboard** (`/`): Filter terpadu, kartu ringkasan, 3 chart interaktif (`react-apexcharts`: Line chart Realisasi Kunjungan per Bulan, Bar chart Realisasi per Segmen B2G vs B2B, Bar chart 10 Entitas dengan Kunjungan Terbanyak), serta daftar aktivitas terbaru.
+  - **Aktivitas** (`/activities`): Daftar kunjungan dengan filter URL-synced (pencarian entitas debounced, segmen, status, rentang tanggal inklusif, async search Sales untuk Admin), sorting kolom tabel, pagination, tambah rencana kunjungan (`entityId` + `visitDate`), dan toggle status `VISITED` / `NOT_VISITED`.
+  - **Entitas** (`/entities`): Daftar master entitas dengan pencarian, filter segmen, pagination, serta tambah/edit/hapus khusus `ADMIN`.
+  - **Pengguna** (`/users`, khusus `ADMIN`): Kelola akun pengguna & role (`ADMIN` / `SALES`) lengkap dengan pencarian dan filter role.
 
 ## Alasan Pemilihan Stack
 
 - **Turborepo + `packages/shared`**: Schema validasi Zod dan tipe DTO ditulis sekali lalu dipakai bersama oleh NestJS (validasi request) dan React Hook Form (validasi form), sehingga aturan validasi dan pesan error selalu sinkron.
 - **NestJS**: Struktur modular (`auth`, `users`, `entities`, `activities`), global `APP_GUARD` / `APP_FILTER`, dan dependency injection mempermudah pengamanan endpoint secara konsisten.
-- **Drizzle ORM + PostgreSQL**: Ringan, type-safe, dan query filter, sorting, pagination, serta agregasi `summary`/`stats` dieksekusi langsung di database.
+- **Drizzle ORM + PostgreSQL**: Ringan, type-safe, dan query relasional (`JOIN entities` & `users`), filter, sorting, pagination, serta agregasi `summary`/`stats` dieksekusi langsung di database.
 - **shadcn/ui + Tailwind CSS + ApexCharts**: Komponen UI berada langsung di repository (`apps/web/src/components/ui`) dan visualisasi statistik menggunakan `react-apexcharts`.
 - **TanStack Query**: Mengelola server state, cache invalidation setelah mutasi, serta state loading, error, dan refetch secara rapi.
 - **Vitest**: Satu test runner cepat untuk frontend (`jsdom` + Testing Library + MSW) dan backend (`unplugin-swc` + Supertest).
@@ -98,11 +99,11 @@ Format error konsisten untuk validasi dan bisnis error:
 
 ```json
 {
-  "message": "Segmen tidak sesuai dengan segmen entitas yang dipilih",
+  "message": "Rencana kunjungan untuk entitas dan tanggal tersebut sudah ada",
   "errors": [
     {
-      "field": "segment",
-      "message": "Entitas ini terdaftar pada segmen B2G"
+      "field": "visitDate",
+      "message": "Entitas ini sudah dijadwalkan pada tanggal tersebut"
     }
   ]
 }
@@ -129,36 +130,36 @@ Format error konsisten untuk validasi dan bisnis error:
     ```json
     {
       "data": [],
-      "summary": { "total": 12, "visited": 5, "notVisited": 7 },
-      "pagination": { "page": 1, "limit": 10, "total": 12, "totalPages": 2 }
+      "summary": { "total": 8, "visited": 3, "notVisited": 5 },
+      "pagination": { "page": 1, "limit": 10, "total": 8, "totalPages": 1 }
     }
     ```
 - `GET /api/activities/stats?segment&status&from&to&search&salesId`
   - Mengembalikan `{ byMonth, bySegment, topEntities }` untuk chart Dashboard sesuai filter aktif.
 - `POST /api/activities`
-  - Request: `{ "entityId": "ent-001", "segment": "B2G", "visitDate": "2026-12-14" }` (`salesId` selalu diambil dari JWT).
-  - Error: `422` jika `segment` berbeda dengan segmen entitas; `409` jika rencana untuk `(salesId, entityName, entityType, visitDate)` sudah ada.
+  - Request: `{ "entityId": "ent-001", "visitDate": "2026-12-14" }` (`salesId` selalu diambil dari JWT; `segment`, `name`, `type`, dan `region` diambil melalui relasi `entityId`).
+  - Error: `409` jika rencana untuk `(salesId, entityId, visitDate)` sudah ada.
 - `PATCH /api/activities/:id`
   - Request: `{ "status": "VISITED" }` (`404` jika bukan milik user `SALES` yang login).
 
 ### Entities & Users
 
-- `GET /api/entities?segment=B2G&search=Melati`
-  - Query master `entities` lebih dulu (`ILIKE` pada nama). Jika kosong, fallback ke `SELECT DISTINCT ON` snapshot riwayat di tabel `activities` dengan deduplikasi `lower(trim(name)) + lower(trim(type))` dan field `source: "master" | "history"`.
-- `GET /api/entities/master?segment&search` : daftar master entitas untuk halaman Kelola Entitas.
+- `GET /api/entities?segment=B2G&search=Melati` : daftar entitas terdeduplikasi untuk combobox rencana kunjungan.
+- `GET /api/entities/master?segment&search&page=1&limit=10` : daftar master entitas ber-pagination untuk halaman Kelola Entitas.
 - `POST /api/entities`, `PATCH /api/entities/:id`, `DELETE /api/entities/:id` : CRUD master entitas (khusus `ADMIN`).
 - `GET /api/users/sales?search=` : daftar sales dengan pencarian nama (khusus `ADMIN`, `403` untuk `SALES`).
+- `GET /api/users?search=&role=`, `POST /api/users`, `PATCH /api/users/:id`, `DELETE /api/users/:id` : CRUD pengguna & role (khusus `ADMIN`).
 
 ## Keputusan Teknis
 
 1. **Kolom `visitDate` bertipe `date` (`YYYY-MM-DD`), bukan `timestamp`**:
    Filter rentang tanggal inklusif (`visitDate >= from AND visitDate <= to`) bebas dari pergeseran jam akibat perbedaan zona waktu (WIB UTC+7 vs UTC). Di frontend, tanggal dari komponen kalender juga diformat memakai komponen tanggal lokal (`getFullYear`, `getMonth`, `getDate`), bukan `.toISOString()`.
-2. **Snapshot entitas pada `activities`**:
-   Setiap aktivitas menyimpan `entityName`, `entityType`, dan `entityRegion` agar riwayat tetap utuh walaupun entitas master dihapus (`onDelete: "set null"`) dan endpoint `/api/entities` bisa melakukan fallback ke riwayat kunjungan.
+2. **Relasi `activities.entityId` ke `entities.id`**:
+   Tabel `activities` menyimpan `entityId` (FK `NOT NULL`, `onDelete: "cascade"`) tanpa duplikasi kolom snapshot, dan melakukan `JOIN` ke `entities` saat membaca, memfilter, mengurutkan, atau menghitung statistik.
 3. **Otorisasi & Refresh Token Rotation**:
    Guard global (`JwtAuthGuard`) aktif di semua endpoint secara default kecuali rute bertanda `@Public()`. Role `SALES` hanya dapat melihat dan mengubah aktivitas miliknya sendiri (`404` jika mencoba `PATCH` aktivitas milik sales lain). Refresh token disimpan sebagai hash SHA-256 di tabel `refresh_tokens` dan dirotasi setiap kali `/api/auth/refresh` dipanggil.
 4. **Tanggal kunjungan di masa lalu (`visitDate`)**:
-   Diizinkan agar tim sales dapat mencatat rencana atau realisasi kunjungan yang terlewat / backdated, namun kombinasi `(salesId, entityName, entityType, visitDate)` dicegah duplikasinya dengan constraint unik (`409 Conflict`).
+   Diizinkan agar tim sales dapat mencatat rencana atau realisasi kunjungan yang terlewat / backdated, namun kombinasi `(salesId, entityId, visitDate)` dicegah duplikasinya dengan constraint unik (`409 Conflict`).
 
 ## Batasan yang Diketahui
 

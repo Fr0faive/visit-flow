@@ -41,7 +41,6 @@ describe("Shared Zod validation & Service guards", () => {
   it("menampilkan pesan error Bahasa Indonesia pada createActivitySchema", () => {
     const res = createActivitySchema.safeParse({
       entityId: "",
-      segment: "B2G",
       visitDate: "14-12-2026",
     });
     expect(res.success).toBe(false);
@@ -50,40 +49,6 @@ describe("Shared Zod validation & Service guards", () => {
       expect(messages).toContain("Entitas wajib dipilih");
       expect(messages).toContain("Format tanggal harus YYYY-MM-DD");
     }
-  });
-
-  it("menolak create activity dengan 422 jika segmen berbeda dari segmen entitas", async () => {
-    const mockDb = {
-      select: vi.fn().mockReturnValue({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue([
-              {
-                id: "ent-001",
-                name: "Melati",
-                type: "Instansi",
-                segment: "B2G",
-                region: "Jakarta Pusat",
-              },
-            ]),
-          }),
-        }),
-      }),
-    };
-
-    const service = new ActivitiesService(mockDb as never);
-
-    await expect(
-      service.create(
-        { entityId: "ent-001", segment: "B2B", visitDate: "2026-12-14" },
-        {
-          id: "11111111-1111-4111-8111-111111111111",
-          name: "Raka",
-          email: "sales1@demo.test",
-          role: "SALES",
-        },
-      ),
-    ).rejects.toThrow(UnprocessableEntityException);
   });
 
   it("menolak duplikat activity (23505) dengan 409 ConflictException", async () => {
@@ -115,7 +80,7 @@ describe("Shared Zod validation & Service guards", () => {
 
     await expect(
       service.create(
-        { entityId: "ent-001", segment: "B2G", visitDate: "2026-12-14" },
+        { entityId: "ent-001", visitDate: "2026-12-14" },
         {
           id: "11111111-1111-4111-8111-111111111111",
           name: "Raka",
@@ -153,35 +118,28 @@ describe("Shared Zod validation & Service guards", () => {
     ).rejects.toThrow(NotFoundException);
   });
 
-  it("EntitiesService fallback ke riwayat tanpa duplikat saat master kosong", async () => {
+  it("EntitiesService mengembalikan daftar entitas master tanpa duplikat", async () => {
     const mockDb = {
       select: vi.fn().mockReturnValue({
         from: vi.fn().mockReturnValue({
           where: vi.fn().mockReturnValue({
-            orderBy: vi.fn().mockResolvedValue([]),
-          }),
-        }),
-      }),
-      selectDistinctOn: vi.fn().mockReturnValue({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockReturnValue({
             orderBy: vi.fn().mockResolvedValue([
               {
-                id: "act-1",
+                id: "ent-1",
                 name: "Harapan Jaya",
                 type: "Instansi",
                 segment: "B2G",
                 region: "Bogor",
               },
               {
-                id: "act-2",
+                id: "ent-2",
                 name: "harapan jaya",
                 type: "Instansi",
                 segment: "B2G",
                 region: "Bogor",
               },
               {
-                id: "act-3",
+                id: "ent-3",
                 name: "Harapan Jaya",
                 type: "Perusahaan",
                 segment: "B2B",
@@ -197,7 +155,7 @@ describe("Shared Zod validation & Service guards", () => {
     const result = await service.list({ search: "Harapan" });
 
     expect(result).toHaveLength(2);
-    expect(result.every((item) => item.source === "history")).toBe(true);
+    expect(result.every((item) => item.source === "master")).toBe(true);
     expect(result.map((item) => `${item.name} (${item.type})`)).toEqual([
       "Harapan Jaya (Instansi)",
       "Harapan Jaya (Perusahaan)",

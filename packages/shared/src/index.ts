@@ -66,7 +66,6 @@ export const createActivitySchema = z.object({
     .string({ error: "Entitas wajib dipilih" })
     .trim()
     .min(1, "Entitas wajib dipilih"),
-  segment: segmentSchema,
   visitDate: isoDate,
 });
 

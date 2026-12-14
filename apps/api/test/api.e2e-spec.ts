@@ -332,17 +332,6 @@ describe("Visit Flow API (e2e)", () => {
               ],
             });
           }
-          if (entity.segment !== input.segment) {
-            throw new UnprocessableEntityException({
-              message: "Segmen tidak sesuai dengan segmen entitas yang dipilih",
-              errors: [
-                {
-                  field: "segment",
-                  message: `Entitas ini terdaftar pada segmen ${entity.segment}`,
-                },
-              ],
-            });
-          }
 
           const duplicate = activitiesStore.find(
             (a) =>
@@ -491,23 +480,13 @@ describe("Visit Flow API (e2e)", () => {
     await agent.get("/api/users/sales").expect(403);
   });
 
-  it("POST /api/activities mengabaikan salesId di body, menolak segment mismatch (422), dan menolak duplikat (409)", async () => {
+  it("POST /api/activities mengabaikan salesId di body dan menolak duplikat (409)", async () => {
     const { agent } = await loginAs("sales1@demo.test");
-
-    await agent
-      .post("/api/activities")
-      .send({
-        entityId: "ent-001",
-        segment: "B2B",
-        visitDate: "2026-12-20",
-      })
-      .expect(422);
 
     const created = await agent
       .post("/api/activities")
       .send({
         entityId: "ent-001",
-        segment: "B2G",
         visitDate: "2026-12-20",
         salesId: sales2Id, // usaha manipulasi
       })
@@ -519,7 +498,6 @@ describe("Visit Flow API (e2e)", () => {
       .post("/api/activities")
       .send({
         entityId: "ent-001",
-        segment: "B2G",
         visitDate: "2026-12-20",
       })
       .expect(409);
@@ -539,5 +517,32 @@ describe("Visit Flow API (e2e)", () => {
       type: "Instansi",
       source: "history",
     });
+  });
+
+  it("POST /api/auth/refresh memutar token dan menolak token tidak valid (401)", async () => {
+    const { agent } = await loginAs("sales1@demo.test");
+
+    const refreshRes = await agent.post("/api/auth/refresh").expect(200);
+    expect(refreshRes.body.user.email).toBe("sales1@demo.test");
+
+    await request(app.getHttpServer()).post("/api/auth/refresh").expect(401);
+  });
+
+  it("pagination dan sorting pada GET /api/activities menjaga summary tetap konsisten", async () => {
+    const { agent } = await loginAs("admin@demo.test");
+
+    const res = await agent
+      .get("/api/activities")
+      .query({ page: 1, limit: 2, sortBy: "entityName", sortOrder: "asc" })
+      .expect(200);
+
+    expect(res.body.data).toHaveLength(2);
+    expect(res.body.pagination).toEqual({
+      page: 1,
+      limit: 2,
+      total: 4,
+      totalPages: 2,
+    });
+    expect(res.body.summary.total).toBe(4);
   });
 });

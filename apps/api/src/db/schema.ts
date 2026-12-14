@@ -37,14 +37,9 @@ export const activities = pgTable(
   "activities",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    entityId: text("entity_id").references(() => entities.id, {
-      onDelete: "set null",
-    }),
-    // snapshot agar fallback "entitas dari riwayat" bekerja
-    entityName: text("entity_name").notNull(),
-    entityType: text("entity_type").notNull(),
-    entityRegion: text("entity_region").notNull(),
-    segment: segmentEnum("segment").notNull(),
+    entityId: text("entity_id")
+      .notNull()
+      .references(() => entities.id, { onDelete: "cascade" }),
     visitDate: date("visit_date", { mode: "string" }).notNull(), // YYYY-MM-DD
     status: visitStatusEnum("status").notNull().default("NOT_VISITED"),
     salesId: uuid("sales_id")
@@ -58,12 +53,12 @@ export const activities = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
-    index("activities_filter_idx").on(t.segment, t.status, t.visitDate),
+    index("activities_filter_idx").on(t.status, t.visitDate),
+    index("activities_entity_idx").on(t.entityId),
     index("activities_sales_idx").on(t.salesId),
     uniqueIndex("activities_unique_visit_idx").on(
       t.salesId,
-      t.entityName,
-      t.entityType,
+      t.entityId,
       t.visitDate,
     ),
   ],
