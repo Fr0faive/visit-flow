@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: visitflow-db-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-visitflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-visitflow}
+      POSTGRES_DB: ${POSTGRES_DB:-visitflow}
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-visitflow}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: visitflow-api-prod
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-visitflow}:${POSTGRES_PASSWORD:-visitflow}@db:5432/${POSTGRES_DB:-visitflow}
+      JWT_SECRET: ${JWT_SECRET:-ganti-dengan-string-acak-minimal-32-karakter}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost}
+    ports:
+      - "3000:3000"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: visitflow-web-prod
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+
+volumes:
+  pgdata_prod:

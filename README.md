@@ -35,6 +35,31 @@ Script lain yang tersedia:
 - `pnpm test` : menjalankan seluruh unit test, HTTP e2e test API, dan UI test frontend dengan Vitest
 - `pnpm db:generate` : menghasilkan file migrasi Drizzle dari `apps/api/src/db/schema.ts`
 
+## Build & Menjalankan Mode Production
+
+```bash
+# 1. Build seluruh package (shared, api -> apps/api/dist, web -> apps/web/dist)
+pnpm build
+
+# 2. Pastikan migrasi database sudah dijalankan
+pnpm db:migrate
+
+# 3. Jalankan API production (atur NODE_ENV=production, DATABASE_URL, JWT_SECRET, WEB_ORIGIN)
+NODE_ENV=production pnpm --filter @visit-flow/api start
+```
+
+Untuk frontend (`apps/web/dist/`):
+- Dapat diuji lokal dengan `pnpm --filter @visit-flow/web preview`
+- Untuk server production (mis. Nginx/Caddy), sajikan file statis dari `apps/web/dist/` dengan fallback SPA ke `index.html` dan proxy path `/api` ke server NestJS (`http://localhost:3000`).
+
+### Deploy Production via Docker
+
+```bash
+# Build & jalankan seluruh service (db, api, web nginx)
+JWT_SECRET=ganti-dengan-secret-acak-minimal-32-karakter \
+  docker compose -f docker-compose.prod.yml up -d --build
+```
+
 ## Akun Demo & Data Seed
 
 `pnpm db:seed` mengisi **3 akun demo** (password `demo1234`, di-hash `argon2`), **7 entitas master**, dan **8 rencana kunjungan** (5 untuk `sales1`, 3 untuk `sales2`):
