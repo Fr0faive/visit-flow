@@ -191,8 +191,31 @@ describe("Visit Flow API (e2e)", () => {
                 email: user.email,
                 role: user.role,
               });
-              return { user, token };
+              return { user, token, refreshToken: `refresh-${user.id}` };
             },
+            async refresh(rawRefreshToken: string) {
+              if (!rawRefreshToken.startsWith("refresh-")) {
+                throw new UnauthorizedException("Refresh token tidak valid");
+              }
+              const userId = rawRefreshToken.slice("refresh-".length);
+              const found = usersStore.find((u) => u.id === userId);
+              if (!found) {
+                throw new UnauthorizedException("Akun tidak ditemukan");
+              }
+              const user: UserDto = {
+                id: found.id,
+                name: found.name,
+                email: found.email,
+                role: found.role,
+              };
+              const token = await jwt.signAsync({
+                sub: user.id,
+                email: user.email,
+                role: user.role,
+              });
+              return { user, token, refreshToken: `refresh-${user.id}` };
+            },
+            async revokeRefreshToken() {},
             async findUserById(id: string): Promise<UserDto | null> {
               const found = usersStore.find((u) => u.id === id);
               if (!found) return null;
@@ -259,7 +282,7 @@ describe("Visit Flow API (e2e)", () => {
             currentUser.role === "ADMIN" ? query.salesId : currentUser.id;
           const searchLower = query.search?.trim().toLowerCase();
 
-          const data = activitiesStore.filter((a) => {
+          const filtered = activitiesStore.filter((a) => {
             if (effectiveSalesId && a.salesId !== effectiveSalesId) return false;
             if (query.segment && a.segment !== query.segment) return false;
             if (query.status && a.status !== query.status) return false;
@@ -274,13 +297,22 @@ describe("Visit Flow API (e2e)", () => {
             return true;
           });
 
-          const visited = data.filter((a) => a.status === "VISITED").length;
+          const visited = filtered.filter((a) => a.status === "VISITED").length;
+          const page = query.page ?? 1;
+          const limit = query.limit ?? 10;
+          const data = filtered.slice((page - 1) * limit, page * limit);
           return {
             data,
             summary: {
-              total: data.length,
+              total: filtered.length,
               visited,
-              notVisited: data.length - visited,
+              notVisited: filtered.length - visited,
+            },
+            pagination: {
+              page,
+              limit,
+              total: filtered.length,
+              totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
             },
           };
         },

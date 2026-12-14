@@ -18,6 +18,8 @@ export function buildActivitiesSearchString(query: ListActivitiesQuery): string 
   if (query.to) params.set("to", query.to);
   if (query.search) params.set("search", query.search);
   if (query.salesId) params.set("salesId", query.salesId);
+  if (query.page) params.set("page", String(query.page));
+  if (query.limit) params.set("limit", String(query.limit));
   return params.toString();
 }
 

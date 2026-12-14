@@ -68,6 +68,8 @@ export const listActivitiesQuerySchema = z
     salesId: emptyToUndefined(
       z.string().uuid("ID sales tidak valid").optional(),
     ),
+    page: emptyToUndefined(z.coerce.number().int().min(1).optional()),
+    limit: emptyToUndefined(z.coerce.number().int().min(1).max(50).optional()),
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to, {
     path: ["to"],
@@ -79,11 +81,34 @@ export const listEntitiesQuerySchema = z.object({
   search: emptyToUndefined(z.string().trim().optional()),
 });
 
+export const createEntitySchema = z.object({
+  name: z
+    .string({ error: "Nama entitas wajib diisi" })
+    .trim()
+    .min(2, "Nama entitas minimal 2 karakter")
+    .max(120, "Nama entitas maksimal 120 karakter"),
+  type: z
+    .string({ error: "Jenis entitas wajib diisi" })
+    .trim()
+    .min(2, "Jenis entitas minimal 2 karakter")
+    .max(60, "Jenis entitas maksimal 60 karakter"),
+  segment: segmentSchema,
+  region: z
+    .string({ error: "Wilayah wajib diisi" })
+    .trim()
+    .min(2, "Wilayah minimal 2 karakter")
+    .max(100, "Wilayah maksimal 100 karakter"),
+});
+
+export const updateEntitySchema = createEntitySchema.partial();
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateActivityInput = z.infer<typeof createActivitySchema>;
 export type UpdateActivityInput = z.infer<typeof updateActivitySchema>;
 export type ListActivitiesQuery = z.infer<typeof listActivitiesQuerySchema>;
 export type ListEntitiesQuery = z.infer<typeof listEntitiesQuerySchema>;
+export type CreateEntityInput = z.infer<typeof createEntitySchema>;
+export type UpdateEntityInput = z.infer<typeof updateEntitySchema>;
 
 export interface UserDto {
   id: string;
@@ -132,9 +157,17 @@ export interface ActivitySummary {
   notVisited: number;
 }
 
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface ListActivitiesResponse {
   data: ActivityDto[];
   summary: ActivitySummary;
+  pagination: PaginationMeta;
 }
 
 export interface EntityOption {

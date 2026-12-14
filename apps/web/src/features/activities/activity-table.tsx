@@ -1,5 +1,13 @@
-import { AlertCircle, CheckCircle2, Clock, Plus, RefreshCw } from "lucide-react";
-import type { ActivityDto, VisitStatus } from "@visit-flow/shared";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Plus,
+  RefreshCw,
+} from "lucide-react";
+import type { ActivityDto, PaginationMeta, VisitStatus } from "@visit-flow/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +24,7 @@ import { formatDisplayDate } from "@/lib/date";
 
 interface ActivityTableProps {
   activities: ActivityDto[];
+  pagination?: PaginationMeta;
   isLoading: boolean;
   isError: boolean;
   errorMessage?: string;
@@ -25,10 +34,12 @@ interface ActivityTableProps {
   onResetFilters: () => void;
   onOpenCreate: () => void;
   onToggleStatus: (activity: ActivityDto, nextStatus: VisitStatus) => void;
+  onPageChange: (page: number) => void;
 }
 
 export function ActivityTable({
   activities,
+  pagination,
   isLoading,
   isError,
   errorMessage,
@@ -38,6 +49,7 @@ export function ActivityTable({
   onResetFilters,
   onOpenCreate,
   onToggleStatus,
+  onPageChange,
 }: ActivityTableProps) {
   if (isError) {
     return (
@@ -240,6 +252,38 @@ export function ActivityTable({
           })}
         </TableBody>
       </Table>
+
+      {pagination && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm">
+          <p className="text-muted-foreground tabular-nums">
+            Halaman <span className="font-medium text-foreground">{pagination.page}</span>{" "}
+            dari <span className="font-medium text-foreground">{pagination.totalPages}</span>{" "}
+            ({pagination.total} data)
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pagination.page <= 1}
+              onClick={() => onPageChange(pagination.page - 1)}
+            >
+              <ChevronLeft aria-hidden="true" className="size-4" />
+              Sebelumnya
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pagination.page >= pagination.totalPages}
+              onClick={() => onPageChange(pagination.page + 1)}
+            >
+              Berikutnya
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

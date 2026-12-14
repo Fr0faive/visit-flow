@@ -13,16 +13,36 @@ export class ApiRequestError extends Error {
 }
 
 let unauthorizedHandler: (() => void) | null = null;
+let refreshPromise: Promise<boolean> | null = null;
 
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
+async function tryRefreshSession(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = fetch("/api/auth/refresh", {
+      method: "POST",
+      credentials: "include",
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit & { skipUnauthorizedRedirect?: boolean } = {},
+  options: RequestInit & {
+    skipUnauthorizedRedirect?: boolean;
+    _retried?: boolean;
+  } = {},
 ): Promise<T> {
-  const { skipUnauthorizedRedirect, headers, body, ...rest } = options;
+  const { skipUnauthorizedRedirect, _retried, headers, body, ...rest } =
+    options;
 
   const response = await fetch(path, {
     credentials: "include",
@@ -33,6 +53,18 @@ export async function apiFetch<T>(
     body,
     ...rest,
   });
+
+  if (
+    response.status === 401 &&
+    !_retried &&
+    path !== "/api/auth/login" &&
+    path !== "/api/auth/refresh"
+  ) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      return apiFetch<T>(path, { ...options, _retried: true });
+    }
+  }
 
   const text = await response.text();
   let parsed: unknown = null;

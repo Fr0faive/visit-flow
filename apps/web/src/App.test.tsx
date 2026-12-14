@@ -152,12 +152,21 @@ const server = setupServer(
     });
 
     const visited = filtered.filter((a) => a.status === "VISITED").length;
+    const page = Number(url.searchParams.get("page") ?? "1");
+    const limit = Number(url.searchParams.get("limit") ?? "10");
+    const paged = filtered.slice((page - 1) * limit, page * limit);
     const response: ListActivitiesResponse = {
-      data: filtered,
+      data: paged,
       summary: {
         total: filtered.length,
         visited,
         notVisited: filtered.length - visited,
+      },
+      pagination: {
+        page,
+        limit,
+        total: filtered.length,
+        totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
       },
     };
     return HttpResponse.json(response);
@@ -252,13 +261,14 @@ describe("Visit Flow UI", () => {
     await user.click(screen.getByRole("button", { name: "Masuk" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Daftar Kunjungan" }),
+      await screen.findByRole("heading", { name: "Dashboard" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Aktivitas" })).toBeInTheDocument();
   });
 
   it("menampilkan ringkasan API, kolom Sales, dan dapat toggle status kunjungan", async () => {
     const user = userEvent.setup();
-    renderApp("/");
+    renderApp("/activities");
 
     expect(await screen.findByText("Melati")).toBeInTheDocument();
     expect(screen.getByText("Raka Pratama")).toBeInTheDocument();
@@ -284,7 +294,7 @@ describe("Visit Flow UI", () => {
     shouldFailActivitiesOnce = true;
     const user = userEvent.setup();
 
-    renderApp("/");
+    renderApp("/activities");
 
     expect(
       await screen.findByText("Gagal memuat daftar kunjungan"),
@@ -297,7 +307,7 @@ describe("Visit Flow UI", () => {
 
   it("menampilkan empty state untuk filter kosong dan tombol Reset filter memulihkan data", async () => {
     const user = userEvent.setup();
-    renderApp("/?search=TidakAdaEntitas");
+    renderApp("/activities?search=TidakAdaEntitas");
 
     expect(
       await screen.findByText("Tidak ada kunjungan untuk filter ini"),
@@ -313,7 +323,7 @@ describe("Visit Flow UI", () => {
 
   it("memvalidasi form Tambah Rencana dan menyimpan rencana baru dari pilihan entitas", async () => {
     const user = userEvent.setup();
-    renderApp("/");
+    renderApp("/activities");
 
     await screen.findByText("Melati");
 

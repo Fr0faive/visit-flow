@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { LogOut, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   isValidIsoDate,
@@ -11,7 +11,6 @@ import {
   type Segment,
   type VisitStatus,
 } from "@visit-flow/shared";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ActivityFilters } from "@/features/activities/activity-filters";
 import { ActivityTable } from "@/features/activities/activity-table";
@@ -22,11 +21,10 @@ import {
   useSalesUsersQuery,
   useToggleActivityStatusMutation,
 } from "@/features/activities/use-activities";
-import {
-  useCurrentUser,
-  useLogoutMutation,
-} from "@/features/auth/auth-context";
+import { useCurrentUser } from "@/features/auth/auth-context";
 import { ApiRequestError } from "@/lib/api";
+
+const DEFAULT_PAGE_SIZE = 10;
 
 function parseSegment(value: string | null): Segment | undefined {
   return SEGMENTS.includes(value as Segment) ? (value as Segment) : undefined;
@@ -42,15 +40,20 @@ function parseDateParam(value: string | null): string | undefined {
   return value && isValidIsoDate(value) ? value : undefined;
 }
 
+function parsePositiveInt(value: string | null, fallback: number): number {
+  if (!value) return fallback;
+  const num = Number.parseInt(value, 10);
+  return Number.isFinite(num) && num >= 1 ? num : fallback;
+}
+
 export function VisitsPage() {
   const { data: currentUser } = useCurrentUser();
-  const logoutMutation = useLogoutMutation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "Daftar Kunjungan | Visit Flow";
+    document.title = "Aktivitas Kunjungan | Visit Flow";
   }, []);
 
   const filters = useMemo<ListActivitiesQuery>(() => {
@@ -59,6 +62,11 @@ export function VisitsPage() {
     const validTo = from && to && from > to ? undefined : to;
     const rawSearch = searchParams.get("search")?.trim();
     const rawSalesId = searchParams.get("salesId")?.trim();
+    const page = parsePositiveInt(searchParams.get("page"), 1);
+    const limit = Math.min(
+      50,
+      parsePositiveInt(searchParams.get("limit"), DEFAULT_PAGE_SIZE),
+    );
 
     return {
       segment: parseSegment(searchParams.get("segment")),
@@ -68,6 +76,8 @@ export function VisitsPage() {
       search: rawSearch || undefined,
       salesId:
         currentUser?.role === "ADMIN" && rawSalesId ? rawSalesId : undefined,
+      page,
+      limit,
     };
   }, [searchParams, currentUser?.role]);
 
@@ -85,7 +95,13 @@ export function VisitsPage() {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          const merged: ListActivitiesQuery = { ...filters, ...patch };
+          const isPageOnly =
+            Object.keys(patch).length === 1 && patch.page !== undefined;
+          const merged: ListActivitiesQuery = {
+            ...filters,
+            ...patch,
+            page: isPageOnly ? patch.page : (patch.page ?? 1),
+          };
 
           const setOrDelete = (key: string, val?: string) => {
             if (val && val.trim()) {
@@ -101,6 +117,18 @@ export function VisitsPage() {
           setOrDelete("to", merged.to);
           setOrDelete("search", merged.search);
           setOrDelete("salesId", merged.salesId);
+
+          if (merged.page && merged.page > 1) {
+            next.set("page", String(merged.page));
+          } else {
+            next.delete("page");
+          }
+
+          if (merged.limit && merged.limit !== DEFAULT_PAGE_SIZE) {
+            next.set("limit", String(merged.limit));
+          } else {
+            next.delete("limit");
+          }
 
           return next;
         },
@@ -146,92 +174,63 @@ export function VisitsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="text-lg font-semibold tracking-tight text-foreground">
-              Visit Flow
-            </span>
-            <Badge variant="outline">
-              {currentUser.role === "ADMIN" ? "Admin" : "Sales"}
-            </Badge>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-muted-foreground">
-              {currentUser.name}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={logoutMutation.isPending}
-              onClick={() => logoutMutation.mutate()}
-            >
-              <LogOut aria-hidden="true" className="size-4" />
-              Keluar
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Daftar Kunjungan
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {currentUser.role === "ADMIN"
-                ? "Pantau rencana dan realisasi kunjungan seluruh tim sales."
-                : "Kelola rencana kunjungan dan catat hasil kunjungan Anda."}
-            </p>
-          </div>
-
-          <Button type="button" onClick={() => setCreateOpen(true)}>
-            <Plus aria-hidden="true" className="size-4" />
-            Tambah Rencana
-          </Button>
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Daftar Kunjungan
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {currentUser.role === "ADMIN"
+              ? "Pantau rencana dan realisasi kunjungan seluruh tim sales."
+              : "Kelola rencana kunjungan dan catat hasil kunjungan Anda."}
+          </p>
         </div>
 
-        <SummaryCards
-          summary={activitiesQuery.data?.summary}
-          isLoading={activitiesQuery.isLoading}
-        />
+        <Button type="button" onClick={() => setCreateOpen(true)}>
+          <Plus aria-hidden="true" className="size-4" />
+          Tambah Rencana
+        </Button>
+      </div>
 
-        <ActivityFilters
-          filters={filters}
-          currentUser={currentUser}
-          salesOptions={salesQuery.data ?? []}
-          onChange={updateFilters}
-          onReset={resetFilters}
-          hasActiveFilters={hasActiveFilters}
-        />
+      <SummaryCards
+        summary={activitiesQuery.data?.summary}
+        isLoading={activitiesQuery.isLoading}
+      />
 
-        <ActivityTable
-          activities={activitiesQuery.data?.data ?? []}
-          isLoading={activitiesQuery.isLoading}
-          isError={activitiesQuery.isError}
-          errorMessage={
-            activitiesQuery.error instanceof Error
-              ? activitiesQuery.error.message
-              : undefined
-          }
-          hasActiveFilters={hasActiveFilters}
-          pendingId={pendingId}
-          onRetry={() => activitiesQuery.refetch()}
-          onResetFilters={resetFilters}
-          onOpenCreate={() => setCreateOpen(true)}
-          onToggleStatus={handleToggleStatus}
-        />
-      </main>
+      <ActivityFilters
+        filters={filters}
+        currentUser={currentUser}
+        salesOptions={salesQuery.data ?? []}
+        onChange={updateFilters}
+        onReset={resetFilters}
+        hasActiveFilters={hasActiveFilters}
+      />
+
+      <ActivityTable
+        activities={activitiesQuery.data?.data ?? []}
+        pagination={activitiesQuery.data?.pagination}
+        isLoading={activitiesQuery.isLoading}
+        isError={activitiesQuery.isError}
+        errorMessage={
+          activitiesQuery.error instanceof Error
+            ? activitiesQuery.error.message
+            : undefined
+        }
+        hasActiveFilters={hasActiveFilters}
+        pendingId={pendingId}
+        onRetry={() => activitiesQuery.refetch()}
+        onResetFilters={resetFilters}
+        onOpenCreate={() => setCreateOpen(true)}
+        onToggleStatus={handleToggleStatus}
+        onPageChange={(page) => updateFilters({ page })}
+      />
 
       <CreateActivityDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
         currentUser={currentUser}
       />
-    </div>
+    </main>
   );
 }

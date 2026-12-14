@@ -36,6 +36,9 @@ export class ActivitiesService {
     currentUser: UserDto,
   ): Promise<ListActivitiesResponse> {
     const whereClause = buildActivityWhere(query, currentUser);
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const offset = (page - 1) * limit;
 
     const rows = await this.db
       .select({
@@ -54,7 +57,9 @@ export class ActivitiesService {
       .from(activities)
       .innerJoin(users, eq(activities.salesId, users.id))
       .where(whereClause)
-      .orderBy(desc(activities.visitDate), desc(activities.createdAt));
+      .orderBy(desc(activities.visitDate), desc(activities.createdAt))
+      .limit(limit)
+      .offset(offset);
 
     const [summaryRow] = await this.db
       .select({
@@ -70,9 +75,17 @@ export class ActivitiesService {
       visitedAt: row.visitedAt ? row.visitedAt.toISOString() : null,
     }));
 
+    const summary = summaryRow ?? { total: 0, visited: 0, notVisited: 0 };
+
     return {
       data,
-      summary: summaryRow ?? { total: 0, visited: 0, notVisited: 0 },
+      summary,
+      pagination: {
+        page,
+        limit,
+        total: summary.total,
+        totalPages: Math.max(1, Math.ceil(summary.total / limit)),
+      },
     };
   }
 
