@@ -81,42 +81,66 @@ let currentUser: UserDto | null = demoAdmin;
 let activitiesDb: ActivityDto[] = [];
 let shouldFailActivitiesOnce = false;
 
+const okEnvelope = <T,>(
+  data: T,
+  meta: Record<string, unknown> = {},
+  message = "Permintaan berhasil diproses",
+  messageCode = "OK",
+) => ({
+  meta: { timestamp: new Date().toISOString(), ...meta },
+  data,
+  message,
+  messageCode,
+});
+
+const errEnvelope = (
+  message: string,
+  statusCode: number,
+  code = "ERROR",
+) => ({
+  error: { code, statusCode },
+  message,
+  meta: { timestamp: new Date().toISOString() },
+});
+
 const server = setupServer(
   http.get("/api/auth/me", () => {
     if (!currentUser) {
       return HttpResponse.json(
-        { message: "Silakan login terlebih dahulu" },
+        errEnvelope("Silakan login terlebih dahulu", 401, "UNAUTHORIZED"),
         { status: 401 },
       );
     }
-    return HttpResponse.json({ user: currentUser });
+    return HttpResponse.json(okEnvelope({ user: currentUser }));
   }),
 
   http.post("/api/auth/login", async ({ request }) => {
     const body = (await request.json()) as { email: string; password: string };
     if (body.email === "admin@demo.test" && body.password === "demo1234") {
       currentUser = demoAdmin;
-      return HttpResponse.json({ user: demoAdmin });
+      return HttpResponse.json(okEnvelope({ user: demoAdmin }));
     }
     return HttpResponse.json(
-      { message: "Email atau password salah" },
+      errEnvelope("Email atau password salah", 401, "UNAUTHORIZED"),
       { status: 401 },
     );
   }),
 
   http.get("/api/users/sales", () => {
-    return HttpResponse.json([
-      {
-        id: "00000000-0000-4000-8000-000000000002",
-        name: "Raka Pratama",
-        email: "sales1@demo.test",
-      },
-      {
-        id: "00000000-0000-4000-8000-000000000003",
-        name: "Nadia Kusuma",
-        email: "sales2@demo.test",
-      },
-    ]);
+    return HttpResponse.json(
+      okEnvelope([
+        {
+          id: "00000000-0000-4000-8000-000000000002",
+          name: "Raka Pratama",
+          email: "sales1@demo.test",
+        },
+        {
+          id: "00000000-0000-4000-8000-000000000003",
+          name: "Nadia Kusuma",
+          email: "sales2@demo.test",
+        },
+      ]),
+    );
   }),
 
   http.post("/api/entities", async ({ request }) => {
@@ -135,7 +159,9 @@ const server = setupServer(
       source: "master",
     };
     entityCatalog.push(created);
-    return HttpResponse.json(created, { status: 201 });
+    return HttpResponse.json(okEnvelope(created, {}, "Data berhasil dibuat", "CREATED"), {
+      status: 201,
+    });
   }),
 
   http.get("/api/entities", ({ request }) => {
@@ -144,35 +170,35 @@ const server = setupServer(
     const filtered = entityCatalog.filter(
       (e) => !search || e.name.toLowerCase().includes(search),
     );
-    return HttpResponse.json(filtered);
+    return HttpResponse.json(okEnvelope(filtered));
   }),
 
   http.get("/api/activities/stats", () => {
-    return HttpResponse.json({
-      byMonth: [
-        { month: "2026-12", visited: 1, notVisited: 1, total: 2 },
-      ],
-      bySegment: [
-        { segment: "B2G", visited: 0, notVisited: 1, total: 1 },
-        { segment: "B2B", visited: 1, notVisited: 0, total: 1 },
-      ],
-      topEntities: [
-        {
-          entityName: "Melati",
-          entityType: "Instansi",
-          visited: 0,
-          notVisited: 1,
-          total: 1,
-        },
-      ],
-    });
+    return HttpResponse.json(
+      okEnvelope({
+        byMonth: [{ month: "2026-12", visited: 1, notVisited: 1, total: 2 }],
+        bySegment: [
+          { segment: "B2G", visited: 0, notVisited: 1, total: 1 },
+          { segment: "B2B", visited: 1, notVisited: 0, total: 1 },
+        ],
+        topEntities: [
+          {
+            entityName: "Melati",
+            entityType: "Instansi",
+            visited: 0,
+            notVisited: 1,
+            total: 1,
+          },
+        ],
+      }),
+    );
   }),
 
   http.get("/api/activities", ({ request }) => {
     if (shouldFailActivitiesOnce) {
       shouldFailActivitiesOnce = false;
       return HttpResponse.json(
-        { message: "Database sedang sibuk" },
+        errEnvelope("Database sedang sibuk", 500, "INTERNAL_SERVER_ERROR"),
         { status: 500 },
       );
     }
@@ -195,21 +221,21 @@ const server = setupServer(
     const page = Number(url.searchParams.get("page") ?? "1");
     const limit = Number(url.searchParams.get("limit") ?? "10");
     const paged = filtered.slice((page - 1) * limit, page * limit);
-    const response: ListActivitiesResponse = {
-      data: paged,
-      summary: {
-        total: filtered.length,
-        visited,
-        notVisited: filtered.length - visited,
-      },
-      pagination: {
-        page,
-        limit,
-        total: filtered.length,
-        totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
-      },
-    };
-    return HttpResponse.json(response);
+    return HttpResponse.json(
+      okEnvelope(paged, {
+        summary: {
+          total: filtered.length,
+          visited,
+          notVisited: filtered.length - visited,
+        },
+        pagination: {
+          page,
+          limit,
+          total: filtered.length,
+          totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+        },
+      }),
+    );
   }),
 
   http.post("/api/activities", async ({ request }) => {
@@ -217,7 +243,7 @@ const server = setupServer(
     const entity = entityCatalog.find((e) => e.id === body.entityId);
     if (!entity) {
       return HttpResponse.json(
-        { message: "Entitas tidak ditemukan" },
+        errEnvelope("Entitas tidak ditemukan", 404, "NOT_FOUND"),
         { status: 404 },
       );
     }
@@ -235,7 +261,9 @@ const server = setupServer(
       visitedAt: null,
     };
     activitiesDb = [created, ...activitiesDb];
-    return HttpResponse.json(created, { status: 201 });
+    return HttpResponse.json(okEnvelope(created, {}, "Data berhasil dibuat", "CREATED"), {
+      status: 201,
+    });
   }),
 
   http.patch("/api/activities/:id", async ({ params, request }) => {
@@ -243,7 +271,7 @@ const server = setupServer(
     const idx = activitiesDb.findIndex((a) => a.id === params.id);
     if (idx === -1) {
       return HttpResponse.json(
-        { message: "Aktivitas tidak ditemukan" },
+        errEnvelope("Aktivitas tidak ditemukan", 404, "NOT_FOUND"),
         { status: 404 },
       );
     }
@@ -252,7 +280,7 @@ const server = setupServer(
       status: body.status,
       visitedAt: body.status === "VISITED" ? new Date().toISOString() : null,
     };
-    return HttpResponse.json(activitiesDb[idx]);
+    return HttpResponse.json(okEnvelope(activitiesDb[idx]));
   }),
 );
 

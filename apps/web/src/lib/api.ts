@@ -1,14 +1,25 @@
-import type { ApiErrorResponse, ApiFieldError } from "@visit-flow/shared";
+import type {
+  ApiErrorResponse,
+  ApiFieldError,
+  ApiSuccessResponse,
+} from "@visit-flow/shared";
 
 export class ApiRequestError extends Error {
   readonly status: number;
+  readonly code?: string;
   readonly errors?: ApiFieldError[];
 
-  constructor(message: string, status: number, errors?: ApiFieldError[]) {
+  constructor(
+    message: string,
+    status: number,
+    errors?: ApiFieldError[],
+    code?: string,
+  ) {
     super(message);
     this.name = "ApiRequestError";
     this.status = status;
     this.errors = errors;
+    this.code = code;
   }
 }
 
@@ -34,13 +45,13 @@ async function tryRefreshSession(): Promise<boolean> {
   return refreshPromise;
 }
 
-export async function apiFetch<T>(
+export async function apiFetchEnvelope<T>(
   path: string,
   options: RequestInit & {
     skipUnauthorizedRedirect?: boolean;
     _retried?: boolean;
   } = {},
-): Promise<T> {
+): Promise<ApiSuccessResponse<T>> {
   const { skipUnauthorizedRedirect, _retried, headers, body, ...rest } =
     options;
 
@@ -62,7 +73,7 @@ export async function apiFetch<T>(
   ) {
     const refreshed = await tryRefreshSession();
     if (refreshed) {
-      return apiFetch<T>(path, { ...options, _retried: true });
+      return apiFetchEnvelope<T>(path, { ...options, _retried: true });
     }
   }
 
@@ -85,9 +96,21 @@ export async function apiFetch<T>(
     throw new ApiRequestError(
       errBody.message ?? `Permintaan gagal (${response.status})`,
       response.status,
-      errBody.errors,
+      errBody.error?.fields,
+      errBody.error?.code,
     );
   }
 
-  return parsed as T;
+  return parsed as ApiSuccessResponse<T>;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit & {
+    skipUnauthorizedRedirect?: boolean;
+    _retried?: boolean;
+  } = {},
+): Promise<T> {
+  const envelope = await apiFetchEnvelope<T>(path, options);
+  return envelope.data;
 }
