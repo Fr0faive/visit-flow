@@ -12,25 +12,28 @@ export function SummaryCards({ summary, isLoading }: SummaryCardsProps) {
     {
       label: "Total Rencana",
       value: summary?.total ?? 0,
-      helper: "Semua kunjungan sesuai filter",
+      helper: "Semua kunjungan",
       accentClass: "text-foreground",
     },
     {
       label: "Sudah Dikunjungi",
       value: summary?.visited ?? 0,
-      helper: "Status VISITED",
+
       accentClass: "text-teal-700",
     },
     {
       label: "Belum Dikunjungi",
       value: summary?.notVisited ?? 0,
-      helper: "Status NOT_VISITED",
+
       accentClass: "text-amber-700",
     },
   ];
 
   return (
-    <section aria-label="Ringkasan kunjungan" className="grid gap-4 sm:grid-cols-3">
+    <section
+      aria-label="Ringkasan kunjungan"
+      className="grid gap-4 sm:grid-cols-3"
+    >
       {items.map((item) => (
         <Card key={item.label} className="shadow-none">
           <CardHeader className="pb-2">
@@ -40,7 +43,10 @@ export function SummaryCards({ summary, isLoading }: SummaryCardsProps) {
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <Skeleton className="h-8 w-16" aria-label={`Memuat ${item.label}`} />
+              <Skeleton
+                className="h-8 w-16"
+                aria-label={`Memuat ${item.label}`}
+              />
             ) : (
               <p
                 className={`text-3xl font-semibold tracking-tight tabular-nums ${item.accentClass}`}

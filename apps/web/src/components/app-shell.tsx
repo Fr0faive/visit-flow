@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Users,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -17,9 +18,10 @@ import {
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/activities", label: "Aktivitas", icon: ClipboardList, end: false },
-  { to: "/entities", label: "Entitas", icon: Building2, end: false },
+  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, adminOnly: false },
+  { to: "/activities", label: "Aktivitas", icon: ClipboardList, end: false, adminOnly: false },
+  { to: "/entities", label: "Entitas", icon: Building2, end: false, adminOnly: false },
+  { to: "/users", label: "Pengguna", icon: Users, end: false, adminOnly: true },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -79,7 +81,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <nav aria-label="Navigasi utama" className="space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter(
+              (item) => !item.adminOnly || currentUser.role === "ADMIN",
+            ).map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink

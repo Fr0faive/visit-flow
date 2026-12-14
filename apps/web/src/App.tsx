@@ -8,6 +8,7 @@ import {
 import { DashboardPage } from "@/pages/dashboard-page";
 import { EntitiesPage } from "@/pages/entities-page";
 import { LoginPage } from "@/pages/login-page";
+import { UsersPage } from "@/pages/users-page";
 import { VisitsPage } from "@/pages/visits-page";
 
 export function AppRoutes() {
@@ -42,6 +43,16 @@ export function AppRoutes() {
             <ProtectedRoute>
               <AppShell>
                 <EntitiesPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <ProtectedRoute>
+              <AppShell>
+                <UsersPage />
               </AppShell>
             </ProtectedRoute>
           }

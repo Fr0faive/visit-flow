@@ -132,20 +132,25 @@ export function DashboardPage() {
 
   const monthlyOptions: ApexOptions = {
     chart: {
-      type: "bar",
-      stacked: true,
+      type: "line",
       toolbar: { show: false },
       fontFamily: "inherit",
     },
-    colors: ["#0f766e", "#f59e0b"],
-    plotOptions: {
-      bar: { borderRadius: 4, columnWidth: "48%" },
+    colors: ["#0f766e", "#f59e0b", "#334155"],
+    stroke: {
+      curve: "smooth",
+      width: [3, 3, 2],
+      dashArray: [0, 0, 4],
+    },
+    markers: {
+      size: 4,
     },
     dataLabels: { enabled: false },
     xaxis: {
       categories: byMonth.map((m) => formatMonthLabel(m.month)),
     },
     yaxis: {
+      min: 0,
       labels: { formatter: (val) => String(Math.round(val)) },
     },
     legend: { position: "bottom" },
@@ -154,6 +159,7 @@ export function DashboardPage() {
   const monthlySeries = [
     { name: "Sudah Dikunjungi", data: byMonth.map((m) => m.visited) },
     { name: "Belum Dikunjungi", data: byMonth.map((m) => m.notVisited) },
+    { name: "Total Kunjungan", data: byMonth.map((m) => m.total) },
   ];
 
   const segmentOptions: ApexOptions = {
@@ -262,7 +268,7 @@ export function DashboardPage() {
               <Chart
                 options={monthlyOptions}
                 series={monthlySeries}
-                type="bar"
+                type="line"
                 height={260}
               />
             )}

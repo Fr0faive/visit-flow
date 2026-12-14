@@ -294,7 +294,7 @@ describe("Visit Flow UI", () => {
     expect(await screen.findByText("Melati")).toBeInTheDocument();
     expect(screen.getByText("Raka Pratama")).toBeInTheDocument();
     expect(screen.getByText("Nadia Kusuma")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getAllByText("2").length).toBeGreaterThan(0);
 
     await user.click(
       screen.getByRole("button", {

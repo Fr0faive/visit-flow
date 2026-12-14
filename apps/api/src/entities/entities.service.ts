@@ -10,6 +10,7 @@ import type {
   CreateEntityInput,
   EntityOption,
   ListEntitiesQuery,
+  ListEntitiesResponse,
   UpdateEntityInput,
 } from "@visit-flow/shared";
 import { DB, type Database } from "../db/db.module";
@@ -97,7 +98,7 @@ export class EntitiesService {
     );
   }
 
-  async listMaster(query: ListEntitiesQuery): Promise<EntityOption[]> {
+  async listMaster(query: ListEntitiesQuery): Promise<ListEntitiesResponse> {
     const conditions: SQL[] = [];
     if (query.segment) {
       conditions.push(eq(entities.segment, query.segment));
@@ -105,6 +106,11 @@ export class EntitiesService {
     if (query.search) {
       conditions.push(ilike(entities.name, `%${escapeLike(query.search)}%`));
     }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const offset = (page - 1) * limit;
 
     const rows = await this.db
       .select({
@@ -115,13 +121,30 @@ export class EntitiesService {
         region: entities.region,
       })
       .from(entities)
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(asc(entities.name), asc(entities.type));
+      .where(whereClause)
+      .orderBy(asc(entities.name), asc(entities.type))
+      .limit(limit)
+      .offset(offset);
 
-    return rows.map((row) => ({
-      ...row,
-      source: "master" as const,
-    }));
+    const [countRow] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(entities)
+      .where(whereClause);
+
+    const total = countRow?.total ?? 0;
+
+    return {
+      data: rows.map((row) => ({
+        ...row,
+        source: "master" as const,
+      })),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
   }
 
   async create(input: CreateEntityInput): Promise<EntityOption> {

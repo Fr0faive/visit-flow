@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
   Pencil,
   Plus,
   RefreshCw,
@@ -53,6 +55,7 @@ export function EntitiesPage() {
   const [searchText, setSearchText] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [segment, setSegment] = useState<Segment | undefined>(undefined);
+  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [editingEntity, setEditingEntity] = useState<EntityOption | null>(null);
   const [deletingEntity, setDeletingEntity] = useState<EntityOption | null>(
@@ -66,6 +69,7 @@ export function EntitiesPage() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchText.trim());
+      setPage(1);
     }, 300);
     return () => window.clearTimeout(timer);
   }, [searchText]);
@@ -73,6 +77,8 @@ export function EntitiesPage() {
   const entitiesQuery = useMasterEntitiesQuery({
     segment,
     search: debouncedSearch || undefined,
+    page,
+    limit: 10,
   });
   const deleteMutation = useDeleteEntityMutation();
 
@@ -101,7 +107,8 @@ export function EntitiesPage() {
     }
   };
 
-  const items = entitiesQuery.data ?? [];
+  const items = entitiesQuery.data?.data ?? [];
+  const pagination = entitiesQuery.data?.pagination;
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
@@ -149,9 +156,10 @@ export function EntitiesPage() {
             <Label htmlFor="entity-filter-segment">Segmen</Label>
             <Select
               value={segment ?? "ALL"}
-              onValueChange={(val) =>
-                setSegment(val === "ALL" ? undefined : (val as Segment))
-              }
+              onValueChange={(val) => {
+                setSegment(val === "ALL" ? undefined : (val as Segment));
+                setPage(1);
+              }}
             >
               <SelectTrigger id="entity-filter-segment" className="w-full">
                 <SelectValue placeholder="Semua segmen" />
@@ -273,6 +281,44 @@ export function EntitiesPage() {
               ))}
             </TableBody>
           </Table>
+
+          {pagination && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm">
+              <p className="text-muted-foreground tabular-nums">
+                Halaman{" "}
+                <span className="font-medium text-foreground">
+                  {pagination.page}
+                </span>{" "}
+                dari{" "}
+                <span className="font-medium text-foreground">
+                  {pagination.totalPages}
+                </span>{" "}
+                ({pagination.total} data)
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={pagination.page <= 1}
+                  onClick={() => setPage(pagination.page - 1)}
+                >
+                  <ChevronLeft aria-hidden="true" className="size-4" />
+                  Sebelumnya
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={pagination.page >= pagination.totalPages}
+                  onClick={() => setPage(pagination.page + 1)}
+                >
+                  Berikutnya
+                  <ChevronRight aria-hidden="true" className="size-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

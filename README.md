@@ -1,6 +1,6 @@
 # Visit Flow
 
-Prototype manajemen rencana dan realisasi kunjungan lapangan (B2G dan B2B) dalam monorepo TypeScript. Seluruh data entitas, akun, dan aktivitas pada proyek ini bersifat **fiktif** dan tidak menggunakan kode, data, desain, API, kredensial, maupun resource internal MabelHub.
+Prototype manajemen rencana dan realisasi kunjungan lapangan (B2G dan B2B) dalam monorepo TypeScript. Seluruh data entitas, akun, dan aktivitas pada proyek ini bersifat **fiktif**.
 
 ## Prasyarat
 
@@ -86,6 +86,7 @@ visit-flow/
 - **shadcn/ui + Tailwind CSS + ApexCharts**: Komponen UI berada langsung di repository (`apps/web/src/components/ui`) dan visualisasi statistik menggunakan `react-apexcharts`.
 - **TanStack Query**: Mengelola server state, cache invalidation setelah mutasi, serta state loading, error, dan refetch secara rapi.
 - **Vitest**: Satu test runner cepat untuk frontend (`jsdom` + Testing Library + MSW) dan backend (`unplugin-swc` + Supertest).
+- **Docker**: Kebutuhan Deployment agar selaras, dan mudah untuk di reproduce kembali di device lain.
 
 Keseluruhan itu dipilih karena sudah terbiasa dengan stack tersebut, jika membangun sebuah website fullstack microservice. adapun untuk monolith, biasanya dengan NextJS.
 

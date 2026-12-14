@@ -3,6 +3,7 @@ import type {
   CreateEntityInput,
   EntityOption,
   ListEntitiesQuery,
+  ListEntitiesResponse,
   UpdateEntityInput,
 } from "@visit-flow/shared";
 import { apiFetch } from "@/lib/api";
@@ -11,12 +12,14 @@ export function useMasterEntitiesQuery(query: ListEntitiesQuery) {
   const params = new URLSearchParams();
   if (query.segment) params.set("segment", query.segment);
   if (query.search) params.set("search", query.search);
+  if (query.page) params.set("page", String(query.page));
+  if (query.limit) params.set("limit", String(query.limit));
   const qs = params.toString();
 
-  return useQuery<EntityOption[]>({
+  return useQuery<ListEntitiesResponse>({
     queryKey: ["master-entities", query],
     queryFn: () =>
-      apiFetch<EntityOption[]>(
+      apiFetch<ListEntitiesResponse>(
         qs ? `/api/entities/master?${qs}` : "/api/entities/master",
       ),
   });

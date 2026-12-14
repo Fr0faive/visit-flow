@@ -15,6 +15,7 @@ import {
   type CreateEntityInput,
   type EntityOption,
   type ListEntitiesQuery,
+  type ListEntitiesResponse,
   type UpdateEntityInput,
 } from "@visit-flow/shared";
 import { Roles } from "../auth/roles.decorator";
@@ -37,7 +38,7 @@ export class EntitiesController {
   listMaster(
     @Query(new ZodValidationPipe(listEntitiesQuerySchema))
     query: ListEntitiesQuery,
-  ): Promise<EntityOption[]> {
+  ): Promise<ListEntitiesResponse> {
     return this.entitiesService.listMaster(query);
   }
 

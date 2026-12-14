@@ -19,6 +19,9 @@ export const segmentSchema = z.enum(SEGMENTS, {
 export const visitStatusSchema = z.enum(VISIT_STATUSES, {
   error: "Status kunjungan tidak valid",
 });
+export const roleSchema = z.enum(ROLES, {
+  error: "Role wajib dipilih (ADMIN atau SALES)",
+});
 export const activitySortBySchema = z.enum(ACTIVITY_SORT_FIELDS);
 export const sortOrderSchema = z.enum(SORT_ORDERS);
 
@@ -94,6 +97,8 @@ export const listActivitiesQuerySchema = z
 export const listEntitiesQuerySchema = z.object({
   segment: emptyToUndefined(segmentSchema.optional()),
   search: emptyToUndefined(z.string().trim().optional()),
+  page: emptyToUndefined(z.coerce.number().int().min(1).optional()),
+  limit: emptyToUndefined(z.coerce.number().int().min(1).max(50).optional()),
 });
 
 export const createEntitySchema = z.object({
@@ -117,6 +122,47 @@ export const createEntitySchema = z.object({
 
 export const updateEntitySchema = createEntitySchema.partial();
 
+export const createUserSchema = z.object({
+  name: z
+    .string({ error: "Nama wajib diisi" })
+    .trim()
+    .min(2, "Nama minimal 2 karakter")
+    .max(100, "Nama maksimal 100 karakter"),
+  email: z
+    .string({ error: "Email wajib diisi" })
+    .trim()
+    .email("Format email tidak valid"),
+  password: z
+    .string({ error: "Password wajib diisi" })
+    .min(6, "Password minimal 6 karakter"),
+  role: roleSchema,
+});
+
+export const updateUserSchema = z.object({
+  name: z
+    .string({ error: "Nama wajib diisi" })
+    .trim()
+    .min(2, "Nama minimal 2 karakter")
+    .max(100, "Nama maksimal 100 karakter"),
+  email: z
+    .string({ error: "Email wajib diisi" })
+    .trim()
+    .email("Format email tidak valid"),
+  password: z
+    .string()
+    .optional()
+    .refine(
+      (val) => !val || val.length >= 6,
+      "Password minimal 6 karakter",
+    ),
+  role: roleSchema,
+});
+
+export const listUsersQuerySchema = z.object({
+  search: emptyToUndefined(z.string().trim().optional()),
+  role: emptyToUndefined(roleSchema.optional()),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateActivityInput = z.infer<typeof createActivitySchema>;
 export type UpdateActivityInput = z.infer<typeof updateActivitySchema>;
@@ -124,6 +170,13 @@ export type ListActivitiesQuery = z.infer<typeof listActivitiesQuerySchema>;
 export type ListEntitiesQuery = z.infer<typeof listEntitiesQuerySchema>;
 export type CreateEntityInput = z.infer<typeof createEntitySchema>;
 export type UpdateEntityInput = z.infer<typeof updateEntitySchema>;
+export type CreateUserInput = z.infer<typeof createUserSchema>;
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
+
+export interface UserListItem extends UserDto {
+  createdAt: string;
+}
 
 export interface UserDto {
   id: string;
@@ -220,4 +273,9 @@ export interface EntityOption {
   segment: Segment;
   region: string;
   source: "master" | "history";
+}
+
+export interface ListEntitiesResponse {
+  data: EntityOption[];
+  pagination: PaginationMeta;
 }
