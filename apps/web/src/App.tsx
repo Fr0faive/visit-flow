@@ -1,10 +1,37 @@
-import { SEGMENTS } from "@visit-flow/shared";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Toaster } from "@/components/ui/sonner";
+import {
+  AuthSessionWatcher,
+  ProtectedRoute,
+} from "@/features/auth/auth-context";
+import { LoginPage } from "@/pages/login-page";
+import { VisitsPage } from "@/pages/visits-page";
+
+export function AppRoutes() {
+  return (
+    <>
+      <AuthSessionWatcher />
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <VisitsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <Toaster position="top-right" richColors />
+    </>
+  );
+}
 
 export default function App() {
   return (
-    <main className="p-6">
-      <h1 className="text-2xl font-semibold">Visit Flow</h1>
-      <p className="text-sm text-neutral-500">Segmen tersedia: {SEGMENTS.join(", ")}</p>
-    </main>
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
   );
 }

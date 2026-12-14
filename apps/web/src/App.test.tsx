@@ -1,10 +1,341 @@
-import { render, screen } from "@testing-library/react";
-import App from "./App";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { MemoryRouter } from "react-router-dom";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
+import type {
+  ActivityDto,
+  CreateActivityInput,
+  EntityOption,
+  ListActivitiesResponse,
+  UserDto,
+} from "@visit-flow/shared";
+import { AppRoutes } from "./App";
 
-describe("App", () => {
-  it("menampilkan judul dan memakai paket shared", () => {
-    render(<App />);
-    expect(screen.getByText("Visit Flow")).toBeInTheDocument();
-    expect(screen.getByText(/B2G, B2B/)).toBeInTheDocument();
+const demoAdmin: UserDto = {
+  id: "00000000-0000-4000-8000-000000000001",
+  name: "Admin Operasional",
+  email: "admin@demo.test",
+  role: "ADMIN",
+};
+
+const initialActivities: ActivityDto[] = [
+  {
+    id: "11111111-1111-4111-8111-111111111101",
+    entityId: "ent-001",
+    entityName: "Melati",
+    entityType: "Instansi",
+    region: "Jakarta Pusat",
+    segment: "B2G",
+    visitDate: "2026-12-14",
+    status: "NOT_VISITED",
+    salesId: "00000000-0000-4000-8000-000000000002",
+    salesName: "Raka Pratama",
+    visitedAt: null,
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111102",
+    entityId: "ent-002",
+    entityName: "PT Cakrawala Logistik",
+    entityType: "Perusahaan",
+    region: "Jakarta Utara",
+    segment: "B2B",
+    visitDate: "2026-12-12",
+    status: "VISITED",
+    salesId: "00000000-0000-4000-8000-000000000003",
+    salesName: "Nadia Kusuma",
+    visitedAt: "2026-12-12T08:00:00.000Z",
+  },
+];
+
+const entityCatalog: EntityOption[] = [
+  {
+    id: "ent-001",
+    name: "Melati",
+    type: "Instansi",
+    segment: "B2G",
+    region: "Jakarta Pusat",
+    source: "master",
+  },
+  {
+    id: "ent-002",
+    name: "Melati",
+    type: "Perusahaan",
+    segment: "B2B",
+    region: "Jakarta Selatan",
+    source: "master",
+  },
+];
+
+let currentUser: UserDto | null = demoAdmin;
+let activitiesDb: ActivityDto[] = [];
+let shouldFailActivitiesOnce = false;
+
+const server = setupServer(
+  http.get("/api/auth/me", () => {
+    if (!currentUser) {
+      return HttpResponse.json(
+        { message: "Silakan login terlebih dahulu" },
+        { status: 401 },
+      );
+    }
+    return HttpResponse.json({ user: currentUser });
+  }),
+
+  http.post("/api/auth/login", async ({ request }) => {
+    const body = (await request.json()) as { email: string; password: string };
+    if (body.email === "admin@demo.test" && body.password === "demo1234") {
+      currentUser = demoAdmin;
+      return HttpResponse.json({ user: demoAdmin });
+    }
+    return HttpResponse.json(
+      { message: "Email atau password salah" },
+      { status: 401 },
+    );
+  }),
+
+  http.get("/api/users/sales", () => {
+    return HttpResponse.json([
+      {
+        id: "00000000-0000-4000-8000-000000000002",
+        name: "Raka Pratama",
+        email: "sales1@demo.test",
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000003",
+        name: "Nadia Kusuma",
+        email: "sales2@demo.test",
+      },
+    ]);
+  }),
+
+  http.get("/api/entities", ({ request }) => {
+    const url = new URL(request.url);
+    const search = (url.searchParams.get("search") ?? "").toLowerCase();
+    const filtered = entityCatalog.filter(
+      (e) => !search || e.name.toLowerCase().includes(search),
+    );
+    return HttpResponse.json(filtered);
+  }),
+
+  http.get("/api/activities", ({ request }) => {
+    if (shouldFailActivitiesOnce) {
+      shouldFailActivitiesOnce = false;
+      return HttpResponse.json(
+        { message: "Database sedang sibuk" },
+        { status: 500 },
+      );
+    }
+
+    const url = new URL(request.url);
+    const segment = url.searchParams.get("segment");
+    const status = url.searchParams.get("status");
+    const search = (url.searchParams.get("search") ?? "").toLowerCase();
+
+    const filtered = activitiesDb.filter((item) => {
+      if (segment && item.segment !== segment) return false;
+      if (status && item.status !== status) return false;
+      if (search && !item.entityName.toLowerCase().includes(search)) {
+        return false;
+      }
+      return true;
+    });
+
+    const visited = filtered.filter((a) => a.status === "VISITED").length;
+    const response: ListActivitiesResponse = {
+      data: filtered,
+      summary: {
+        total: filtered.length,
+        visited,
+        notVisited: filtered.length - visited,
+      },
+    };
+    return HttpResponse.json(response);
+  }),
+
+  http.post("/api/activities", async ({ request }) => {
+    const body = (await request.json()) as CreateActivityInput;
+    const entity = entityCatalog.find((e) => e.id === body.entityId);
+    if (!entity) {
+      return HttpResponse.json(
+        { message: "Entitas tidak ditemukan" },
+        { status: 404 },
+      );
+    }
+    const created: ActivityDto = {
+      id: `11111111-1111-4111-8111-1111111111${activitiesDb.length + 10}`,
+      entityId: entity.id,
+      entityName: entity.name,
+      entityType: entity.type,
+      region: entity.region,
+      segment: body.segment,
+      visitDate: body.visitDate,
+      status: "NOT_VISITED",
+      salesId: demoAdmin.id,
+      salesName: demoAdmin.name,
+      visitedAt: null,
+    };
+    activitiesDb = [created, ...activitiesDb];
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.patch("/api/activities/:id", async ({ params, request }) => {
+    const body = (await request.json()) as { status: ActivityDto["status"] };
+    const idx = activitiesDb.findIndex((a) => a.id === params.id);
+    if (idx === -1) {
+      return HttpResponse.json(
+        { message: "Aktivitas tidak ditemukan" },
+        { status: 404 },
+      );
+    }
+    activitiesDb[idx] = {
+      ...activitiesDb[idx],
+      status: body.status,
+      visitedAt: body.status === "VISITED" ? new Date().toISOString() : null,
+    };
+    return HttpResponse.json(activitiesDb[idx]);
+  }),
+);
+
+beforeAll(() => server.listen());
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+beforeEach(() => {
+  currentUser = demoAdmin;
+  activitiesDb = [...initialActivities];
+  shouldFailActivitiesOnce = false;
+});
+
+function renderApp(initialEntry = "/") {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, refetchOnWindowFocus: false },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("Visit Flow UI", () => {
+  it("mengarahkan ke /login saat belum terautentikasi dan memvalidasi form login", async () => {
+    currentUser = null;
+    const user = userEvent.setup();
+
+    renderApp("/");
+
+    expect(
+      await screen.findByText("Masuk ke Akun"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Masuk" }));
+    expect(await screen.findByText("Email wajib diisi")).toBeInTheDocument();
+    expect(screen.getByText("Password wajib diisi")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Admin" }));
+    await user.click(screen.getByRole("button", { name: "Masuk" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Daftar Kunjungan" }),
+    ).toBeInTheDocument();
+  });
+
+  it("menampilkan ringkasan API, kolom Sales, dan dapat toggle status kunjungan", async () => {
+    const user = userEvent.setup();
+    renderApp("/");
+
+    expect(await screen.findByText("Melati")).toBeInTheDocument();
+    expect(screen.getByText("Raka Pratama")).toBeInTheDocument();
+    expect(screen.getByText("Nadia Kusuma")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Tandai Melati sudah dikunjungi",
+      }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", {
+          name: "Ubah Melati menjadi belum dikunjungi",
+        }),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("menampilkan error state dengan tombol Coba lagi yang berfungsi", async () => {
+    shouldFailActivitiesOnce = true;
+    const user = userEvent.setup();
+
+    renderApp("/");
+
+    expect(
+      await screen.findByText("Gagal memuat daftar kunjungan"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Coba lagi" }));
+
+    expect(await screen.findByText("Melati")).toBeInTheDocument();
+  });
+
+  it("menampilkan empty state untuk filter kosong dan tombol Reset filter memulihkan data", async () => {
+    const user = userEvent.setup();
+    renderApp("/?search=TidakAdaEntitas");
+
+    expect(
+      await screen.findByText("Tidak ada kunjungan untuk filter ini"),
+    ).toBeInTheDocument();
+
+    const resetButtons = screen.getAllByRole("button", {
+      name: "Reset filter",
+    });
+    await user.click(resetButtons[resetButtons.length - 1]);
+
+    expect(await screen.findByText("Melati")).toBeInTheDocument();
+  });
+
+  it("memvalidasi form Tambah Rencana dan menyimpan rencana baru dari pilihan entitas", async () => {
+    const user = userEvent.setup();
+    renderApp("/");
+
+    await screen.findByText("Melati");
+
+    await user.click(screen.getByRole("button", { name: "Tambah Rencana" }));
+    expect(
+      await screen.findByRole("heading", { name: "Tambah Rencana Kunjungan" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Simpan Rencana" }));
+    expect(await screen.findByText("Entitas wajib dipilih")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: /Entitas Tujuan/i }));
+    const option = await screen.findByText("Melati (Perusahaan)");
+    await user.click(option);
+
+    await user.click(screen.getByRole("button", { name: "Simpan Rencana" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Tambah Rencana Kunjungan" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("Jakarta Selatan")).toBeInTheDocument();
   });
 });
