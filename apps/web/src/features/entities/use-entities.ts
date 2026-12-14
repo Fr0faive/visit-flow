@@ -6,7 +6,7 @@ import type {
   ListEntitiesResponse,
   UpdateEntityInput,
 } from "@visit-flow/shared";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, apiFetchEnvelope } from "@/lib/api";
 
 export function useMasterEntitiesQuery(query: ListEntitiesQuery) {
   const params = new URLSearchParams();
@@ -18,10 +18,20 @@ export function useMasterEntitiesQuery(query: ListEntitiesQuery) {
 
   return useQuery<ListEntitiesResponse>({
     queryKey: ["master-entities", query],
-    queryFn: () =>
-      apiFetch<ListEntitiesResponse>(
+    queryFn: async () => {
+      const res = await apiFetchEnvelope<EntityOption[]>(
         qs ? `/api/entities/master?${qs}` : "/api/entities/master",
-      ),
+      );
+      return {
+        data: res.data,
+        pagination: res.meta.pagination ?? {
+          page: query.page ?? 1,
+          limit: query.limit ?? 10,
+          total: res.data.length,
+          totalPages: 1,
+        },
+      };
+    },
   });
 }
 

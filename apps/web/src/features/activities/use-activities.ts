@@ -9,7 +9,7 @@ import type {
   SalesOption,
   VisitStatus,
 } from "@visit-flow/shared";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, apiFetchEnvelope } from "@/lib/api";
 
 export function buildActivitiesSearchString(query: ListActivitiesQuery): string {
   const params = new URLSearchParams();
@@ -30,10 +30,21 @@ export function useActivitiesQuery(query: ListActivitiesQuery) {
   const qs = buildActivitiesSearchString(query);
   return useQuery<ListActivitiesResponse>({
     queryKey: ["activities", query],
-    queryFn: () =>
-      apiFetch<ListActivitiesResponse>(
+    queryFn: async () => {
+      const res = await apiFetchEnvelope<ActivityDto[]>(
         qs ? `/api/activities?${qs}` : "/api/activities",
-      ),
+      );
+      return {
+        data: res.data,
+        summary: res.meta.summary ?? { total: 0, visited: 0, notVisited: 0 },
+        pagination: res.meta.pagination ?? {
+          page: query.page ?? 1,
+          limit: query.limit ?? 10,
+          total: res.data.length,
+          totalPages: 1,
+        },
+      };
+    },
   });
 }
 

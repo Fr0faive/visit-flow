@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
-  ChevronLeft,
-  ChevronRight,
   Pencil,
   Plus,
   RefreshCw,
@@ -11,6 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { EntityOption, Segment } from "@visit-flow/shared";
+import { PaginationBar } from "@/components/pagination-bar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -283,41 +282,7 @@ export function EntitiesPage() {
           </Table>
 
           {pagination && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm">
-              <p className="text-muted-foreground tabular-nums">
-                Halaman{" "}
-                <span className="font-medium text-foreground">
-                  {pagination.page}
-                </span>{" "}
-                dari{" "}
-                <span className="font-medium text-foreground">
-                  {pagination.totalPages}
-                </span>{" "}
-                ({pagination.total} data)
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={pagination.page <= 1}
-                  onClick={() => setPage(pagination.page - 1)}
-                >
-                  <ChevronLeft aria-hidden="true" className="size-4" />
-                  Sebelumnya
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={pagination.page >= pagination.totalPages}
-                  onClick={() => setPage(pagination.page + 1)}
-                >
-                  Berikutnya
-                  <ChevronRight aria-hidden="true" className="size-4" />
-                </Button>
-              </div>
-            </div>
+            <PaginationBar pagination={pagination} onPageChange={setPage} />
           )}
         </div>
       )}

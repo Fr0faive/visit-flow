@@ -1,10 +1,7 @@
 import { and, eq, gte, ilike, lte, type SQL } from "drizzle-orm";
 import type { ListActivitiesQuery, UserDto } from "@visit-flow/shared";
+import { escapeLike } from "../common/sql.utils";
 import { activities, entities } from "../db/schema";
-
-function escapeLike(value: string): string {
-  return value.replace(/[%_\\]/g, "\\$&");
-}
 
 export interface ActivityFilterDescriptor {
   salesId?: string;

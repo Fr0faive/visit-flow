@@ -1,16 +1,8 @@
-import { useCallback, useEffect, useMemo } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import type { ApexOptions } from "apexcharts";
 import { ArrowRight } from "lucide-react";
 import Chart from "react-apexcharts";
-import {
-  isValidIsoDate,
-  SEGMENTS,
-  VISIT_STATUSES,
-  type ListActivitiesQuery,
-  type Segment,
-  type VisitStatus,
-} from "@visit-flow/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ActivityFilters } from "@/features/activities/activity-filters";
 import { SummaryCards } from "@/features/activities/summary-cards";
+import { useActivityUrlFilters } from "@/features/activities/use-activity-url-filters";
 import {
   useActivitiesQuery,
   useActivityStatsQuery,
@@ -37,88 +30,14 @@ function formatMonthLabel(ym: string): string {
   return monthFormatter.format(new Date(Date.UTC(y, m - 1, 1)));
 }
 
-function parseSegment(value: string | null): Segment | undefined {
-  return SEGMENTS.includes(value as Segment) ? (value as Segment) : undefined;
-}
-
-function parseStatus(value: string | null): VisitStatus | undefined {
-  return VISIT_STATUSES.includes(value as VisitStatus)
-    ? (value as VisitStatus)
-    : undefined;
-}
-
-function parseDateParam(value: string | null): string | undefined {
-  return value && isValidIsoDate(value) ? value : undefined;
-}
-
 export function DashboardPage() {
   const { data: currentUser } = useCurrentUser();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { filters, hasActiveFilters, updateFilters, resetFilters } =
+    useActivityUrlFilters(currentUser?.role);
 
   useEffect(() => {
     document.title = "Dashboard | Visit Flow";
   }, []);
-
-  const filters = useMemo<ListActivitiesQuery>(() => {
-    const from = parseDateParam(searchParams.get("from"));
-    const to = parseDateParam(searchParams.get("to"));
-    const validTo = from && to && from > to ? undefined : to;
-    const rawSearch = searchParams.get("search")?.trim();
-    const rawSalesId = searchParams.get("salesId")?.trim();
-
-    return {
-      segment: parseSegment(searchParams.get("segment")),
-      status: parseStatus(searchParams.get("status")),
-      from,
-      to: validTo,
-      search: rawSearch || undefined,
-      salesId:
-        currentUser?.role === "ADMIN" && rawSalesId ? rawSalesId : undefined,
-    };
-  }, [searchParams, currentUser?.role]);
-
-  const hasActiveFilters = Boolean(
-    filters.segment ||
-      filters.status ||
-      filters.from ||
-      filters.to ||
-      filters.search ||
-      filters.salesId,
-  );
-
-  const updateFilters = useCallback(
-    (patch: Partial<ListActivitiesQuery>) => {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          const merged: ListActivitiesQuery = { ...filters, ...patch };
-
-          const setOrDelete = (key: string, val?: string) => {
-            if (val && val.trim()) {
-              next.set(key, val.trim());
-            } else {
-              next.delete(key);
-            }
-          };
-
-          setOrDelete("segment", merged.segment);
-          setOrDelete("status", merged.status);
-          setOrDelete("from", merged.from);
-          setOrDelete("to", merged.to);
-          setOrDelete("search", merged.search);
-          setOrDelete("salesId", merged.salesId);
-
-          return next;
-        },
-        { replace: true },
-      );
-    },
-    [filters, setSearchParams],
-  );
-
-  const resetFilters = useCallback(() => {
-    setSearchParams({}, { replace: true });
-  }, [setSearchParams]);
 
   const recentQuery = useActivitiesQuery({ ...filters, page: 1, limit: 5 });
   const statsQuery = useActivityStatsQuery(filters);

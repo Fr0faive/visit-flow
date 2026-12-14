@@ -13,13 +13,10 @@ import type {
   ListEntitiesResponse,
   UpdateEntityInput,
 } from "@visit-flow/shared";
+import { escapeLike } from "../common/sql.utils";
 import { DB, type Database } from "../db/db.module";
 import { entities } from "../db/schema";
 import { deduplicateEntities } from "./entities.dedup";
-
-function escapeLike(value: string): string {
-  return value.replace(/[%_\\]/g, "\\$&");
-}
 
 @Injectable()
 export class EntitiesService {

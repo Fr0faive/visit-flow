@@ -416,12 +416,19 @@ describe("Visit Flow API (e2e)", () => {
   };
 
   it("mengizinkan /api/health publik dan menolak endpoint terproteksi tanpa cookie (401)", async () => {
-    await request(app.getHttpServer())
+    const healthRes = await request(app.getHttpServer())
       .get("/api/health")
-      .expect(200)
-      .expect({ status: "ok" });
+      .expect(200);
+    expect(healthRes.body.data).toEqual({ status: "ok" });
+    expect(healthRes.body.messageCode).toBe("OK");
+    expect(healthRes.body.meta.timestamp).toBeDefined();
 
-    await request(app.getHttpServer()).get("/api/auth/me").expect(401);
+    const unauthRes = await request(app.getHttpServer())
+      .get("/api/auth/me")
+      .expect(401);
+    expect(unauthRes.body.error.code).toBe("UNAUTHORIZED");
+    expect(unauthRes.body.meta.timestamp).toBeDefined();
+
     await request(app.getHttpServer()).get("/api/activities").expect(401);
   });
 
@@ -429,10 +436,10 @@ describe("Visit Flow API (e2e)", () => {
     const { agent, res } = await loginAs("sales1@demo.test");
     const cookies = res.headers["set-cookie"] as unknown as string[];
     expect(cookies.some((c) => c.includes("HttpOnly"))).toBe(true);
-    expect(res.body.user.email).toBe("sales1@demo.test");
+    expect(res.body.data.user.email).toBe("sales1@demo.test");
 
     const meRes = await agent.get("/api/auth/me").expect(200);
-    expect(meRes.body.user.role).toBe("SALES");
+    expect(meRes.body.data.user.role).toBe("SALES");
   });
 
   it("filter from=to inklusif pada satu hari dan summary konsisten dengan jumlah data", async () => {
@@ -451,7 +458,7 @@ describe("Visit Flow API (e2e)", () => {
 
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].entityName).toBe("Harapan Jaya");
-    expect(res.body.summary).toEqual({
+    expect(res.body.meta.summary).toEqual({
       total: 1,
       visited: 0,
       notVisited: 1,
@@ -492,7 +499,7 @@ describe("Visit Flow API (e2e)", () => {
       })
       .expect(201);
 
-    expect(created.body.salesId).toBe(sales1Id);
+    expect(created.body.data.salesId).toBe(sales1Id);
 
     await agent
       .post("/api/activities")
@@ -511,8 +518,8 @@ describe("Visit Flow API (e2e)", () => {
       .query({ search: "Harapan" })
       .expect(200);
 
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0]).toMatchObject({
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0]).toMatchObject({
       name: "Harapan Jaya",
       type: "Instansi",
       source: "history",
@@ -523,7 +530,7 @@ describe("Visit Flow API (e2e)", () => {
     const { agent } = await loginAs("sales1@demo.test");
 
     const refreshRes = await agent.post("/api/auth/refresh").expect(200);
-    expect(refreshRes.body.user.email).toBe("sales1@demo.test");
+    expect(refreshRes.body.data.user.email).toBe("sales1@demo.test");
 
     await request(app.getHttpServer()).post("/api/auth/refresh").expect(401);
   });
@@ -537,12 +544,12 @@ describe("Visit Flow API (e2e)", () => {
       .expect(200);
 
     expect(res.body.data).toHaveLength(2);
-    expect(res.body.pagination).toEqual({
+    expect(res.body.meta.pagination).toEqual({
       page: 1,
       limit: 2,
       total: 4,
       totalPages: 2,
     });
-    expect(res.body.summary.total).toBe(4);
+    expect(res.body.meta.summary.total).toBe(4);
   });
 });
