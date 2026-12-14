@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   date,
   index,
@@ -25,13 +26,20 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const entities = pgTable("entities", {
-  id: text("id").primaryKey(), // contoh: ent-001
-  name: text("name").notNull(),
-  type: text("type").notNull(), // Instansi | Perusahaan | ...
-  segment: segmentEnum("segment").notNull(),
-  region: text("region").notNull(),
-});
+export const entities = pgTable(
+  "entities",
+  {
+    id: text("id").primaryKey(), // contoh: ent-001
+    name: text("name").notNull(),
+    type: text("type").notNull(), // Instansi | Perusahaan | ...
+    segment: segmentEnum("segment").notNull(),
+    region: text("region").notNull(),
+    archivedAt: timestamp("archived_at"),
+  },
+  (t) => [
+    uniqueIndex("entities_name_type_idx").on(sql`lower(${t.name})`, t.type),
+  ],
+);
 
 export const activities = pgTable(
   "activities",

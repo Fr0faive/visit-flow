@@ -17,7 +17,9 @@ import {
   type ListEntitiesQuery,
   type ListEntitiesResponse,
   type UpdateEntityInput,
+  type UserDto,
 } from "@visit-flow/shared";
+import { CurrentUser } from "../auth/current-user.decorator";
 import { Roles } from "../auth/roles.decorator";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { EntitiesService } from "./entities.service";
@@ -30,8 +32,9 @@ export class EntitiesController {
   list(
     @Query(new ZodValidationPipe(listEntitiesQuerySchema))
     query: ListEntitiesQuery,
+    @CurrentUser() user: UserDto,
   ): Promise<EntityOption[]> {
-    return this.entitiesService.list(query);
+    return this.entitiesService.list(query, user);
   }
 
   @Get("master")
@@ -57,6 +60,12 @@ export class EntitiesController {
     @Body(new ZodValidationPipe(updateEntitySchema)) body: UpdateEntityInput,
   ): Promise<EntityOption> {
     return this.entitiesService.update(id, body);
+  }
+
+  @Patch(":id/unarchive")
+  @Roles("ADMIN")
+  unarchive(@Param("id") id: string): Promise<EntityOption> {
+    return this.entitiesService.unarchive(id);
   }
 
   @Delete(":id")

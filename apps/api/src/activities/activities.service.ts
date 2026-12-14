@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type {
@@ -165,10 +166,47 @@ export class ActivitiesService {
       .limit(1);
 
     if (!entity) {
-      throw new NotFoundException({
+      throw new UnprocessableEntityException({
         message: "Entitas tidak ditemukan",
         errors: [{ field: "entityId", message: "Entitas tidak ditemukan" }],
       });
+    }
+
+    if (input.segment && input.segment !== entity.segment) {
+      throw new UnprocessableEntityException({
+        message: "Segmen tidak sesuai dengan segmen entitas yang dipilih",
+        errors: [
+          {
+            field: "segment",
+            message: `Entitas ini terdaftar pada segmen ${entity.segment}`,
+          },
+        ],
+      });
+    }
+
+    if (entity.archivedAt && currentUser.role === "SALES") {
+      const [ownVisit] = await this.db
+        .select({ id: activities.id })
+        .from(activities)
+        .where(
+          and(
+            eq(activities.entityId, entity.id),
+            eq(activities.salesId, currentUser.id),
+          ),
+        )
+        .limit(1);
+
+      if (!ownVisit) {
+        throw new UnprocessableEntityException({
+          message: "Entitas ini sudah diarsipkan dan tidak dapat dipilih",
+          errors: [
+            {
+              field: "entityId",
+              message: "Entitas ini sudah diarsipkan dan tidak dapat dipilih",
+            },
+          ],
+        });
+      }
     }
 
     try {

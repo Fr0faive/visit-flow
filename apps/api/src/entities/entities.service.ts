@@ -5,25 +5,39 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, asc, eq, ilike, ne, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  ilike,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type {
   CreateEntityInput,
   EntityOption,
   ListEntitiesQuery,
   ListEntitiesResponse,
   UpdateEntityInput,
+  UserDto,
 } from "@visit-flow/shared";
 import { escapeLike } from "../common/sql.utils";
 import { DB, type Database } from "../db/db.module";
-import { entities } from "../db/schema";
+import { activities, entities } from "../db/schema";
 import { deduplicateEntities } from "./entities.dedup";
 
 @Injectable()
 export class EntitiesService {
   constructor(@Inject(DB) private readonly db: Database) {}
 
-  async list(query: ListEntitiesQuery): Promise<EntityOption[]> {
-    const masterConditions: SQL[] = [];
+  async list(
+    query: ListEntitiesQuery,
+    currentUser?: Pick<UserDto, "id" | "role">,
+  ): Promise<EntityOption[]> {
+    const masterConditions: SQL[] = [isNull(entities.archivedAt)];
     if (query.segment) {
       masterConditions.push(eq(entities.segment, query.segment));
     }
@@ -40,15 +54,46 @@ export class EntitiesService {
         region: entities.region,
       })
       .from(entities)
-      .where(masterConditions.length > 0 ? and(...masterConditions) : undefined)
-      .orderBy(asc(entities.name), asc(entities.type));
+      .where(and(...masterConditions))
+      .orderBy(asc(entities.name), asc(entities.id));
 
-    return deduplicateEntities(
-      masterRows.map((row) => ({
+    // Riwayat: entitas yang diarsipkan tetapi masih memiliki riwayat kunjungan
+    const historyConditions: SQL[] = [isNotNull(entities.archivedAt)];
+    if (query.segment) {
+      historyConditions.push(eq(entities.segment, query.segment));
+    }
+    if (query.search) {
+      historyConditions.push(
+        ilike(entities.name, `%${escapeLike(query.search)}%`),
+      );
+    }
+    if (currentUser?.role === "SALES") {
+      historyConditions.push(eq(activities.salesId, currentUser.id));
+    }
+
+    const historyRows = await this.db
+      .selectDistinct({
+        id: entities.id,
+        name: entities.name,
+        type: entities.type,
+        segment: entities.segment,
+        region: entities.region,
+      })
+      .from(entities)
+      .innerJoin(activities, eq(activities.entityId, entities.id))
+      .where(and(...historyConditions))
+      .orderBy(asc(entities.name), asc(entities.id));
+
+    return deduplicateEntities([
+      ...masterRows.map((row) => ({
         ...row,
         source: "master" as const,
       })),
-    );
+      ...historyRows.map((row) => ({
+        ...row,
+        source: "history" as const,
+      })),
+    ]);
   }
 
   async listMaster(query: ListEntitiesQuery): Promise<ListEntitiesResponse> {
@@ -72,6 +117,7 @@ export class EntitiesService {
         type: entities.type,
         segment: entities.segment,
         region: entities.region,
+        archivedAt: entities.archivedAt,
       })
       .from(entities)
       .where(whereClause)
@@ -90,6 +136,7 @@ export class EntitiesService {
       data: rows.map((row) => ({
         ...row,
         source: "master" as const,
+        archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
       })),
       pagination: {
         page,
@@ -205,16 +252,39 @@ export class EntitiesService {
     };
   }
 
-  async remove(id: string): Promise<{ message: string }> {
-    const [deleted] = await this.db
-      .delete(entities)
+  async unarchive(id: string): Promise<EntityOption> {
+    const [updated] = await this.db
+      .update(entities)
+      .set({ archivedAt: null })
       .where(eq(entities.id, id))
-      .returning({ id: entities.id });
+      .returning();
 
-    if (!deleted) {
+    if (!updated) {
       throw new NotFoundException("Entitas tidak ditemukan");
     }
 
-    return { message: "Entitas berhasil dihapus" };
+    return {
+      id: updated.id,
+      name: updated.name,
+      type: updated.type,
+      segment: updated.segment,
+      region: updated.region,
+      source: "master",
+      archivedAt: null,
+    };
+  }
+
+  async remove(id: string): Promise<{ message: string }> {
+    const [archived] = await this.db
+      .update(entities)
+      .set({ archivedAt: new Date() })
+      .where(eq(entities.id, id))
+      .returning({ id: entities.id });
+
+    if (!archived) {
+      throw new NotFoundException("Entitas tidak ditemukan");
+    }
+
+    return { message: "Entitas berhasil diarsipkan" };
   }
 }

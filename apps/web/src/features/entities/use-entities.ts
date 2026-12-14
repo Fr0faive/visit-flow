@@ -67,6 +67,21 @@ export function useUpdateEntityMutation() {
   });
 }
 
+export function useUnarchiveEntityMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<EntityOption>(`/api/entities/${id}/unarchive`, {
+        method: "PATCH",
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["master-entities"] });
+      queryClient.invalidateQueries({ queryKey: ["entities"] });
+    },
+  });
+}
+
 export function useDeleteEntityMutation() {
   const queryClient = useQueryClient();
 

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
 import {
   AlertCircle,
+  Archive,
+  ArchiveRestore,
   Pencil,
   Plus,
   RefreshCw,
   Search,
-  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { EntityOption, Segment } from "@visit-flow/shared";
@@ -44,6 +46,7 @@ import { EntityFormDialog } from "@/features/entities/entity-form-dialog";
 import {
   useDeleteEntityMutation,
   useMasterEntitiesQuery,
+  useUnarchiveEntityMutation,
 } from "@/features/entities/use-entities";
 import { ApiRequestError } from "@/lib/api";
 
@@ -80,6 +83,24 @@ export function EntitiesPage() {
     limit: 10,
   });
   const deleteMutation = useDeleteEntityMutation();
+  const unarchiveMutation = useUnarchiveEntityMutation();
+
+  const handleUnarchive = async (entity: EntityOption) => {
+    try {
+      await unarchiveMutation.mutateAsync(entity.id);
+      toast.success(`Entitas ${entity.name} berhasil diaktifkan kembali.`);
+    } catch (err) {
+      const msg =
+        err instanceof ApiRequestError
+          ? err.message
+          : "Gagal mengaktifkan entitas.";
+      toast.error(msg);
+    }
+  };
+
+  if (currentUser && !isAdmin) {
+    return <Navigate to="/" replace />;
+  }
 
   const handleOpenCreate = () => {
     setEditingEntity(null);
@@ -95,7 +116,7 @@ export function EntitiesPage() {
     if (!deletingEntity) return;
     try {
       await deleteMutation.mutateAsync(deletingEntity.id);
-      toast.success(`Entitas ${deletingEntity.name} berhasil dihapus.`);
+      toast.success(`Entitas ${deletingEntity.name} berhasil diarsipkan.`);
       setDeletingEntity(null);
     } catch (err) {
       const msg =
@@ -227,6 +248,7 @@ export function EntitiesPage() {
                 <TableHead scope="col">Jenis</TableHead>
                 <TableHead scope="col">Segmen</TableHead>
                 <TableHead scope="col">Wilayah</TableHead>
+                <TableHead scope="col">Status</TableHead>
                 {isAdmin && (
                   <TableHead scope="col" className="text-right">
                     Aksi
@@ -250,6 +272,13 @@ export function EntitiesPage() {
                   <TableCell className="text-foreground">
                     {entity.region}
                   </TableCell>
+                  <TableCell>
+                    {entity.archivedAt ? (
+                      <Badge variant="secondary">Diarsipkan</Badge>
+                    ) : (
+                      <Badge variant="outline">Aktif</Badge>
+                    )}
+                  </TableCell>
                   {isAdmin && (
                     <TableCell className="text-right">
                       <div className="inline-flex items-center gap-2">
@@ -263,16 +292,33 @@ export function EntitiesPage() {
                           <Pencil aria-hidden="true" className="size-3.5" />
                           Edit
                         </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setDeletingEntity(entity)}
-                          aria-label={`Hapus ${entity.name}`}
-                        >
-                          <Trash2 aria-hidden="true" className="size-3.5" />
-                          Hapus
-                        </Button>
+                        {entity.archivedAt ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={unarchiveMutation.isPending}
+                            onClick={() => handleUnarchive(entity)}
+                            aria-label={`Aktifkan ${entity.name}`}
+                          >
+                            <ArchiveRestore
+                              aria-hidden="true"
+                              className="size-3.5"
+                            />
+                            Aktifkan
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setDeletingEntity(entity)}
+                            aria-label={`Arsipkan ${entity.name}`}
+                          >
+                            <Archive aria-hidden="true" className="size-3.5" />
+                            Arsipkan
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   )}
@@ -301,13 +347,14 @@ export function EntitiesPage() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Hapus Entitas</DialogTitle>
+            <DialogTitle>Arsipkan Entitas</DialogTitle>
             <DialogDescription>
-              Apakah Anda yakin ingin menghapus{" "}
+              Apakah Anda yakin ingin mengarsipkan{" "}
               <span className="font-medium text-foreground">
                 {deletingEntity?.name} ({deletingEntity?.type})
               </span>
-              ? Riwayat kunjungan yang sudah tercatat tetap tersimpan.
+              ? Entitas tidak akan muncul di daftar master, namun riwayat
+              kunjungan yang sudah tercatat tetap aman.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -324,7 +371,7 @@ export function EntitiesPage() {
               disabled={deleteMutation.isPending}
               onClick={handleConfirmDelete}
             >
-              {deleteMutation.isPending ? "Menghapus..." : "Hapus"}
+              {deleteMutation.isPending ? "Mengarsipkan..." : "Arsipkan"}
             </Button>
           </DialogFooter>
         </DialogContent>

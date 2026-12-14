@@ -41,6 +41,7 @@ interface InMemoryMasterEntity {
   type: string;
   segment: "B2G" | "B2B";
   region: string;
+  archivedAt?: Date | null;
 }
 
 describe("Visit Flow API (e2e)", () => {
@@ -96,6 +97,15 @@ describe("Visit Flow API (e2e)", () => {
         type: "Perusahaan",
         segment: "B2B",
         region: "Jakarta Selatan",
+        archivedAt: null,
+      },
+      {
+        id: "ent-003",
+        name: "Harapan Jaya",
+        type: "Instansi",
+        segment: "B2G",
+        region: "Bogor",
+        archivedAt: new Date("2026-12-01T00:00:00.000Z"),
       },
     ];
 
@@ -128,7 +138,7 @@ describe("Visit Flow API (e2e)", () => {
       },
       {
         id: "11111111-1111-4111-8111-111111111103",
-        entityId: null,
+        entityId: "ent-003",
         entityName: "Harapan Jaya",
         entityType: "Instansi",
         region: "Bogor",
@@ -141,7 +151,7 @@ describe("Visit Flow API (e2e)", () => {
       },
       {
         id: "11111111-1111-4111-8111-111111111104",
-        entityId: null,
+        entityId: "ent-003",
         entityName: "harapan jaya",
         entityType: "Instansi",
         region: "Bogor",
@@ -239,37 +249,87 @@ describe("Visit Flow API (e2e)", () => {
       })
       .overrideProvider(EntitiesService)
       .useValue({
-        async list(query: ListEntitiesQuery): Promise<EntityOption[]> {
+        async list(
+          query: ListEntitiesQuery,
+          currentUser?: UserDto,
+        ): Promise<EntityOption[]> {
           const searchLower = query.search?.trim().toLowerCase();
           const masterMatches = masterEntitiesStore
+            .filter((e) => !e.archivedAt)
             .filter((e) => !query.segment || e.segment === query.segment)
             .filter(
               (e) =>
                 !searchLower || e.name.toLowerCase().includes(searchLower),
             )
-            .map((e) => ({ ...e, source: "master" as const }));
+            .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+            .map((e) => ({
+              id: e.id,
+              name: e.name,
+              type: e.type,
+              segment: e.segment,
+              region: e.region,
+              source: "master" as const,
+            }));
 
-          if (masterMatches.length > 0) {
-            return deduplicateEntities(masterMatches);
-          }
-
-          const historyMatches: EntityOption[] = activitiesStore
-            .filter((a) => !query.segment || a.segment === query.segment)
+          const historyMatches: EntityOption[] = masterEntitiesStore
+            .filter((e) => Boolean(e.archivedAt))
+            .filter((e) => !query.segment || e.segment === query.segment)
             .filter(
-              (a) =>
-                !searchLower ||
-                a.entityName.toLowerCase().includes(searchLower),
+              (e) =>
+                !searchLower || e.name.toLowerCase().includes(searchLower),
             )
-            .map((a) => ({
-              id: `history:${a.id}`,
-              name: a.entityName,
-              type: a.entityType,
-              segment: a.segment,
-              region: a.region,
+            .filter((e) =>
+              activitiesStore.some(
+                (a) =>
+                  a.entityId === e.id &&
+                  (currentUser?.role !== "SALES" ||
+                    a.salesId === currentUser.id),
+              ),
+            )
+            .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+            .map((e) => ({
+              id: e.id,
+              name: e.name,
+              type: e.type,
+              segment: e.segment,
+              region: e.region,
               source: "history" as const,
             }));
 
-          return deduplicateEntities(historyMatches);
+          return deduplicateEntities([...masterMatches, ...historyMatches]);
+        },
+        async create(input: {
+          name: string;
+          type: string;
+          segment: "B2G" | "B2B";
+          region: string;
+        }) {
+          const dup = masterEntitiesStore.find(
+            (e) =>
+              e.name.trim().toLowerCase() === input.name.trim().toLowerCase() &&
+              e.type.trim().toLowerCase() === input.type.trim().toLowerCase(),
+          );
+          if (dup) {
+            throw new ConflictException({
+              message: "Entitas dengan nama dan jenis tersebut sudah terdaftar",
+            });
+          }
+          const created = {
+            id: `ent-${masterEntitiesStore.length + 1}`,
+            ...input,
+            archivedAt: null,
+          };
+          masterEntitiesStore.push(created);
+          return { ...created, source: "master" as const };
+        },
+        async update(id: string) {
+          return { id, source: "master" as const };
+        },
+        async remove(id: string) {
+          const target = masterEntitiesStore.find((e) => e.id === id);
+          if (!target) throw new NotFoundException("Entitas tidak ditemukan");
+          target.archivedAt = new Date();
+          return { message: "Entitas berhasil diarsipkan" };
         },
       })
       .overrideProvider(ActivitiesService)
@@ -325,12 +385,40 @@ describe("Visit Flow API (e2e)", () => {
             (e) => e.id === input.entityId,
           );
           if (!entity) {
-            throw new NotFoundException({
+            throw new UnprocessableEntityException({
               message: "Entitas tidak ditemukan",
               errors: [
                 { field: "entityId", message: "Entitas tidak ditemukan" },
               ],
             });
+          }
+          if (input.segment && input.segment !== entity.segment) {
+            throw new UnprocessableEntityException({
+              message: "Segmen tidak sesuai dengan segmen entitas yang dipilih",
+              errors: [
+                {
+                  field: "segment",
+                  message: `Entitas ini terdaftar pada segmen ${entity.segment}`,
+                },
+              ],
+            });
+          }
+          if (entity.archivedAt && currentUser.role === "SALES") {
+            const hasOwnVisit = activitiesStore.some(
+              (a) => a.entityId === entity.id && a.salesId === currentUser.id,
+            );
+            if (!hasOwnVisit) {
+              throw new UnprocessableEntityException({
+                message: "Entitas ini sudah diarsipkan dan tidak dapat dipilih",
+                errors: [
+                  {
+                    field: "entityId",
+                    message:
+                      "Entitas ini sudah diarsipkan dan tidak dapat dipilih",
+                  },
+                ],
+              });
+            }
           }
 
           const duplicate = activitiesStore.find(
@@ -551,5 +639,90 @@ describe("Visit Flow API (e2e)", () => {
       totalPages: 2,
     });
     expect(res.body.meta.summary.total).toBe(4);
+  });
+
+  it("SALES mendapat 403 pada POST/PATCH/DELETE entitas, dan ADMIN mendapat 409 untuk entitas duplikat", async () => {
+    const { agent: salesAgent } = await loginAs("sales1@demo.test");
+    await salesAgent
+      .post("/api/entities")
+      .send({ name: "Baru", type: "Instansi", segment: "B2G", region: "Solo" })
+      .expect(403);
+    await salesAgent
+      .patch("/api/entities/ent-001")
+      .send({ region: "Solo" })
+      .expect(403);
+    await salesAgent.delete("/api/entities/ent-001").expect(403);
+
+    const { agent: adminAgent } = await loginAs("admin@demo.test");
+    await adminAgent
+      .post("/api/entities")
+      .send({
+        name: "Melati",
+        type: "Instansi",
+        segment: "B2G",
+        region: "Jakarta Pusat",
+      })
+      .expect(409);
+  });
+
+  it("SALES hanya melihat fallback entitas arsip dari kunjungannya sendiri", async () => {
+    const { agent: sales1Agent } = await loginAs("sales1@demo.test");
+    const res1 = await sales1Agent
+      .get("/api/entities")
+      .query({ search: "Harapan" })
+      .expect(200);
+    expect(res1.body.data).toHaveLength(0);
+
+    const { agent: sales2Agent } = await loginAs("sales2@demo.test");
+    const res2 = await sales2Agent
+      .get("/api/entities")
+      .query({ search: "Harapan" })
+      .expect(200);
+    expect(res2.body.data).toHaveLength(1);
+    expect(res2.body.data[0].source).toBe("history");
+  });
+
+  it("POST /api/activities menolak entityId tidak ada (422) dan segment tidak cocok (422)", async () => {
+    const { agent } = await loginAs("sales1@demo.test");
+    await agent
+      .post("/api/activities")
+      .send({ entityId: "ent-tidak-ada", visitDate: "2026-12-21" })
+      .expect(422);
+
+    await agent
+      .post("/api/activities")
+      .send({
+        entityId: "ent-001",
+        segment: "B2B",
+        visitDate: "2026-12-21",
+      })
+      .expect(422);
+
+    // SALES 1 belum pernah mengunjungi ent-003 (arsip) -> 422
+    await agent
+      .post("/api/activities")
+      .send({ entityId: "ent-003", visitDate: "2026-12-22" })
+      .expect(422);
+
+    // SALES 2 pernah mengunjungi ent-003 (arsip) -> 201
+    const { agent: sales2Agent } = await loginAs("sales2@demo.test");
+    await sales2Agent
+      .post("/api/activities")
+      .send({ entityId: "ent-003", visitDate: "2026-12-22" })
+      .expect(201);
+
+    // ADMIN boleh memilih entitas arsip -> 201
+    const { agent: adminAgent } = await loginAs("admin@demo.test");
+    await adminAgent
+      .post("/api/activities")
+      .send({ entityId: "ent-003", visitDate: "2026-12-23" })
+      .expect(201);
+  });
+
+  it("GET /api/entities selalu menggabungkan master (lebih dulu) dan riwayat tanpa duplikat", async () => {
+    const { agent: adminAgent } = await loginAs("admin@demo.test");
+    const res = await adminAgent.get("/api/entities").expect(200);
+    const sources = res.body.data.map((e: EntityOption) => e.source);
+    expect(sources).toEqual(["master", "master", "history"]);
   });
 });
