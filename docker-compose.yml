@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: visitflow-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: visitflow
+      POSTGRES_PASSWORD: visitflow
+      POSTGRES_DB: visitflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U visitflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  pgdata:
