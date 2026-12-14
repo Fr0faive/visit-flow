@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ActivityDto,
+  ActivityStatsResponse,
   CreateActivityInput,
   EntityOption,
   ListActivitiesQuery,
@@ -20,6 +21,8 @@ export function buildActivitiesSearchString(query: ListActivitiesQuery): string 
   if (query.salesId) params.set("salesId", query.salesId);
   if (query.page) params.set("page", String(query.page));
   if (query.limit) params.set("limit", String(query.limit));
+  if (query.sortBy) params.set("sortBy", query.sortBy);
+  if (query.sortOrder) params.set("sortOrder", query.sortOrder);
   return params.toString();
 }
 
@@ -31,6 +34,13 @@ export function useActivitiesQuery(query: ListActivitiesQuery) {
       apiFetch<ListActivitiesResponse>(
         qs ? `/api/activities?${qs}` : "/api/activities",
       ),
+  });
+}
+
+export function useActivityStatsQuery() {
+  return useQuery<ActivityStatsResponse>({
+    queryKey: ["activities", "stats"],
+    queryFn: () => apiFetch<ActivityStatsResponse>("/api/activities/stats"),
   });
 }
 
@@ -49,10 +59,20 @@ export function useEntitiesQuery(search: string, enabled: boolean) {
   });
 }
 
-export function useSalesUsersQuery(enabled: boolean) {
+export function useSalesUsersQuery(enabled: boolean, search = "") {
+  const trimmed = search.trim();
+  const params = new URLSearchParams();
+  if (trimmed) {
+    params.set("search", trimmed);
+  }
+  const qs = params.toString();
+
   return useQuery<SalesOption[]>({
-    queryKey: ["sales-users"],
-    queryFn: () => apiFetch<SalesOption[]>("/api/users/sales"),
+    queryKey: ["sales-users", trimmed],
+    queryFn: () =>
+      apiFetch<SalesOption[]>(
+        qs ? `/api/users/sales?${qs}` : "/api/users/sales",
+      ),
     enabled,
   });
 }

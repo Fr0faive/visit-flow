@@ -1,5 +1,8 @@
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -7,7 +10,13 @@ import {
   Plus,
   RefreshCw,
 } from "lucide-react";
-import type { ActivityDto, PaginationMeta, VisitStatus } from "@visit-flow/shared";
+import type {
+  ActivityDto,
+  ActivitySortBy,
+  PaginationMeta,
+  SortOrder,
+  VisitStatus,
+} from "@visit-flow/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +34,8 @@ import { formatDisplayDate } from "@/lib/date";
 interface ActivityTableProps {
   activities: ActivityDto[];
   pagination?: PaginationMeta;
+  sortBy?: ActivitySortBy;
+  sortOrder?: SortOrder;
   isLoading: boolean;
   isError: boolean;
   errorMessage?: string;
@@ -35,11 +46,14 @@ interface ActivityTableProps {
   onOpenCreate: () => void;
   onToggleStatus: (activity: ActivityDto, nextStatus: VisitStatus) => void;
   onPageChange: (page: number) => void;
+  onSortChange: (field: ActivitySortBy) => void;
 }
 
 export function ActivityTable({
   activities,
   pagination,
+  sortBy = "visitDate",
+  sortOrder = "desc",
   isLoading,
   isError,
   errorMessage,
@@ -50,7 +64,40 @@ export function ActivityTable({
   onOpenCreate,
   onToggleStatus,
   onPageChange,
+  onSortChange,
 }: ActivityTableProps) {
+  const renderSortHeader = (label: string, field: ActivitySortBy) => {
+    const isActive = sortBy === field;
+    const ariaSort = isActive
+      ? sortOrder === "asc"
+        ? "ascending"
+        : "descending"
+      : "none";
+
+    return (
+      <TableHead scope="col" aria-sort={ariaSort}>
+        <button
+          type="button"
+          onClick={() => onSortChange(field)}
+          className="inline-flex items-center gap-1.5 font-medium text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <span>{label}</span>
+          {isActive ? (
+            sortOrder === "asc" ? (
+              <ArrowUp aria-hidden="true" className="size-3.5" />
+            ) : (
+              <ArrowDown aria-hidden="true" className="size-3.5" />
+            )
+          ) : (
+            <ArrowUpDown
+              aria-hidden="true"
+              className="size-3.5 text-muted-foreground opacity-60"
+            />
+          )}
+        </button>
+      </TableHead>
+    );
+  };
   if (isError) {
     return (
       <Alert variant="destructive" role="alert">
@@ -163,12 +210,12 @@ export function ActivityTable({
         </caption>
         <TableHeader>
           <TableRow>
-            <TableHead scope="col">Entitas</TableHead>
-            <TableHead scope="col">Segmen</TableHead>
-            <TableHead scope="col">Wilayah</TableHead>
-            <TableHead scope="col">Tanggal Kunjungan</TableHead>
-            <TableHead scope="col">Sales</TableHead>
-            <TableHead scope="col">Status</TableHead>
+            {renderSortHeader("Entitas", "entityName")}
+            {renderSortHeader("Segmen", "segment")}
+            {renderSortHeader("Wilayah", "region")}
+            {renderSortHeader("Tanggal Kunjungan", "visitDate")}
+            {renderSortHeader("Sales", "salesName")}
+            {renderSortHeader("Status", "status")}
             <TableHead scope="col" className="text-right">
               Aksi
             </TableHead>

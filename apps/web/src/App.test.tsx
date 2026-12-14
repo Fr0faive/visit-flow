@@ -128,6 +128,18 @@ const server = setupServer(
     return HttpResponse.json(filtered);
   }),
 
+  http.get("/api/activities/stats", () => {
+    return HttpResponse.json({
+      byMonth: [
+        { month: "2026-12", visited: 1, notVisited: 1, total: 2 },
+      ],
+      bySegment: [
+        { segment: "B2G", visited: 0, notVisited: 1, total: 1 },
+        { segment: "B2B", visited: 1, notVisited: 0, total: 1 },
+      ],
+    });
+  }),
+
   http.get("/api/activities", ({ request }) => {
     if (shouldFailActivitiesOnce) {
       shouldFailActivitiesOnce = false;

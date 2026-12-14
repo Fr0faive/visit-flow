@@ -14,6 +14,7 @@ import {
   listActivitiesQuerySchema,
   updateActivitySchema,
   type ActivityDto,
+  type ActivityStatsResponse,
   type CreateActivityInput,
   type ListActivitiesQuery,
   type ListActivitiesResponse,
@@ -35,6 +36,11 @@ export class ActivitiesController {
     @CurrentUser() user: UserDto,
   ): Promise<ListActivitiesResponse> {
     return this.activitiesService.list(query, user);
+  }
+
+  @Get("stats")
+  stats(@CurrentUser() user: UserDto): Promise<ActivityStatsResponse> {
+    return this.activitiesService.getStats(user);
   }
 
   @Post()

@@ -5,10 +5,11 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type {
   ActivityDto,
+  ActivityStatsResponse,
   CreateActivityInput,
   ListActivitiesQuery,
   ListActivitiesResponse,
@@ -40,6 +41,19 @@ export class ActivitiesService {
     const limit = query.limit ?? 10;
     const offset = (page - 1) * limit;
 
+    const sortColumnMap = {
+      visitDate: activities.visitDate,
+      entityName: activities.entityName,
+      segment: activities.segment,
+      region: activities.entityRegion,
+      status: activities.status,
+      salesName: users.name,
+    } as const;
+
+    const sortCol = sortColumnMap[query.sortBy ?? "visitDate"];
+    const orderExpr =
+      query.sortOrder === "asc" ? asc(sortCol) : desc(sortCol);
+
     const rows = await this.db
       .select({
         id: activities.id,
@@ -57,7 +71,7 @@ export class ActivitiesService {
       .from(activities)
       .innerJoin(users, eq(activities.salesId, users.id))
       .where(whereClause)
-      .orderBy(desc(activities.visitDate), desc(activities.createdAt))
+      .orderBy(orderExpr, desc(activities.createdAt))
       .limit(limit)
       .offset(offset);
 
@@ -87,6 +101,41 @@ export class ActivitiesService {
         totalPages: Math.max(1, Math.ceil(summary.total / limit)),
       },
     };
+  }
+
+  async getStats(currentUser: UserDto): Promise<ActivityStatsResponse> {
+    const ownerFilter =
+      currentUser.role === "ADMIN"
+        ? undefined
+        : eq(activities.salesId, currentUser.id);
+
+    const monthExpr = sql<string>`to_char(${activities.visitDate}, 'YYYY-MM')`;
+
+    const byMonth = await this.db
+      .select({
+        month: monthExpr,
+        visited: sql<number>`count(*) filter (where ${activities.status} = 'VISITED')::int`,
+        notVisited: sql<number>`count(*) filter (where ${activities.status} = 'NOT_VISITED')::int`,
+        total: sql<number>`count(*)::int`,
+      })
+      .from(activities)
+      .where(ownerFilter)
+      .groupBy(monthExpr)
+      .orderBy(monthExpr);
+
+    const bySegment = await this.db
+      .select({
+        segment: activities.segment,
+        visited: sql<number>`count(*) filter (where ${activities.status} = 'VISITED')::int`,
+        notVisited: sql<number>`count(*) filter (where ${activities.status} = 'NOT_VISITED')::int`,
+        total: sql<number>`count(*)::int`,
+      })
+      .from(activities)
+      .where(ownerFilter)
+      .groupBy(activities.segment)
+      .orderBy(activities.segment);
+
+    return { byMonth, bySegment };
   }
 
   async create(

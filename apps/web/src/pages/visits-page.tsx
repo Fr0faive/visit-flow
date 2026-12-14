@@ -3,12 +3,16 @@ import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
+  ACTIVITY_SORT_FIELDS,
   isValidIsoDate,
   SEGMENTS,
+  SORT_ORDERS,
   VISIT_STATUSES,
   type ActivityDto,
+  type ActivitySortBy,
   type ListActivitiesQuery,
   type Segment,
+  type SortOrder,
   type VisitStatus,
 } from "@visit-flow/shared";
 import { Button } from "@/components/ui/button";
@@ -18,7 +22,6 @@ import { CreateActivityDialog } from "@/features/activities/create-activity-dial
 import { SummaryCards } from "@/features/activities/summary-cards";
 import {
   useActivitiesQuery,
-  useSalesUsersQuery,
   useToggleActivityStatusMutation,
 } from "@/features/activities/use-activities";
 import { useCurrentUser } from "@/features/auth/auth-context";
@@ -44,6 +47,18 @@ function parsePositiveInt(value: string | null, fallback: number): number {
   if (!value) return fallback;
   const num = Number.parseInt(value, 10);
   return Number.isFinite(num) && num >= 1 ? num : fallback;
+}
+
+function parseSortBy(value: string | null): ActivitySortBy | undefined {
+  return ACTIVITY_SORT_FIELDS.includes(value as ActivitySortBy)
+    ? (value as ActivitySortBy)
+    : undefined;
+}
+
+function parseSortOrder(value: string | null): SortOrder | undefined {
+  return SORT_ORDERS.includes(value as SortOrder)
+    ? (value as SortOrder)
+    : undefined;
 }
 
 export function VisitsPage() {
@@ -78,16 +93,18 @@ export function VisitsPage() {
         currentUser?.role === "ADMIN" && rawSalesId ? rawSalesId : undefined,
       page,
       limit,
+      sortBy: parseSortBy(searchParams.get("sortBy")),
+      sortOrder: parseSortOrder(searchParams.get("sortOrder")),
     };
   }, [searchParams, currentUser?.role]);
 
   const hasActiveFilters = Boolean(
     filters.segment ||
-      filters.status ||
-      filters.from ||
-      filters.to ||
-      filters.search ||
-      filters.salesId,
+    filters.status ||
+    filters.from ||
+    filters.to ||
+    filters.search ||
+    filters.salesId,
   );
 
   const updateFilters = useCallback(
@@ -117,6 +134,8 @@ export function VisitsPage() {
           setOrDelete("to", merged.to);
           setOrDelete("search", merged.search);
           setOrDelete("salesId", merged.salesId);
+          setOrDelete("sortBy", merged.sortBy);
+          setOrDelete("sortOrder", merged.sortOrder);
 
           if (merged.page && merged.page > 1) {
             next.set("page", String(merged.page));
@@ -142,8 +161,22 @@ export function VisitsPage() {
     setSearchParams({}, { replace: true });
   }, [setSearchParams]);
 
+  const handleSortChange = useCallback(
+    (field: ActivitySortBy) => {
+      const currentField = filters.sortBy ?? "visitDate";
+      const currentOrder = filters.sortOrder ?? "desc";
+      const nextOrder: SortOrder =
+        currentField === field
+          ? currentOrder === "asc"
+            ? "desc"
+            : "asc"
+          : "asc";
+      updateFilters({ sortBy: field, sortOrder: nextOrder, page: 1 });
+    },
+    [filters.sortBy, filters.sortOrder, updateFilters],
+  );
+
   const activitiesQuery = useActivitiesQuery(filters);
-  const salesQuery = useSalesUsersQuery(currentUser?.role === "ADMIN");
   const toggleMutation = useToggleActivityStatusMutation();
 
   const handleToggleStatus = async (
@@ -174,7 +207,7 @@ export function VisitsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -201,7 +234,6 @@ export function VisitsPage() {
       <ActivityFilters
         filters={filters}
         currentUser={currentUser}
-        salesOptions={salesQuery.data ?? []}
         onChange={updateFilters}
         onReset={resetFilters}
         hasActiveFilters={hasActiveFilters}
@@ -210,6 +242,8 @@ export function VisitsPage() {
       <ActivityTable
         activities={activitiesQuery.data?.data ?? []}
         pagination={activitiesQuery.data?.pagination}
+        sortBy={filters.sortBy}
+        sortOrder={filters.sortOrder}
         isLoading={activitiesQuery.isLoading}
         isError={activitiesQuery.isError}
         errorMessage={
@@ -224,6 +258,7 @@ export function VisitsPage() {
         onOpenCreate={() => setCreateOpen(true)}
         onToggleStatus={handleToggleStatus}
         onPageChange={(page) => updateFilters({ page })}
+        onSortChange={handleSortChange}
       />
 
       <CreateActivityDialog

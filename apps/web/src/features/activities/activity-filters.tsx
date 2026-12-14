@@ -1,15 +1,29 @@
 import { useEffect, useState } from "react";
-import { CalendarIcon, RotateCcw, Search, X } from "lucide-react";
+import {
+  CalendarIcon,
+  Check,
+  ChevronsUpDown,
+  RotateCcw,
+  Search,
+  X,
+} from "lucide-react";
 import type { DateRange } from "react-day-picker";
 import type {
   ListActivitiesQuery,
-  SalesOption,
   Segment,
   UserDto,
   VisitStatus,
 } from "@visit-flow/shared";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -31,10 +45,11 @@ import {
 } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
+import { useSalesUsersQuery } from "./use-activities";
+
 interface ActivityFiltersProps {
   filters: ListActivitiesQuery;
   currentUser: UserDto;
-  salesOptions: SalesOption[];
   onChange: (next: Partial<ListActivitiesQuery>) => void;
   onReset: () => void;
   hasActiveFilters: boolean;
@@ -43,13 +58,43 @@ interface ActivityFiltersProps {
 export function ActivityFilters({
   filters,
   currentUser,
-  salesOptions,
   onChange,
   onReset,
   hasActiveFilters,
 }: ActivityFiltersProps) {
   const [searchText, setSearchText] = useState(filters.search ?? "");
   const [dateOpen, setDateOpen] = useState(false);
+  const [salesOpen, setSalesOpen] = useState(false);
+  const [salesSearch, setSalesSearch] = useState("");
+  const [debouncedSalesSearch, setDebouncedSalesSearch] = useState("");
+  const [selectedSalesName, setSelectedSalesName] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSalesSearch(salesSearch);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [salesSearch]);
+
+  const isAdmin = currentUser.role === "ADMIN";
+  const salesQuery = useSalesUsersQuery(
+    isAdmin && (salesOpen || Boolean(filters.salesId)),
+    debouncedSalesSearch,
+  );
+  const salesOptions = salesQuery.data ?? [];
+
+  useEffect(() => {
+    if (!filters.salesId) {
+      setSelectedSalesName(null);
+      return;
+    }
+    const matched = salesOptions.find((s) => s.id === filters.salesId);
+    if (matched) {
+      setSelectedSalesName(matched.name);
+    }
+  }, [filters.salesId, salesOptions]);
 
   useEffect(() => {
     setSearchText(filters.search ?? "");
@@ -98,7 +143,7 @@ export function ActivityFilters({
       <div className="rounded-lg border bg-card p-4">
         <div
           className={cn(
-            "grid gap-3 sm:grid-cols-2",
+            "grid gap-3 grid-cols-1",
             currentUser.role === "ADMIN"
               ? "lg:grid-cols-[minmax(200px,1.5fr)_140px_170px_180px_230px_auto]"
               : "lg:grid-cols-[minmax(220px,1.6fr)_150px_180px_240px_auto]",
@@ -164,27 +209,99 @@ export function ActivityFilters({
             </Select>
           </div>
 
-          {currentUser.role === "ADMIN" && (
+          {isAdmin && (
             <div className="space-y-1.5">
               <Label htmlFor="filter-sales">Sales</Label>
-              <Select
-                value={filters.salesId ?? "ALL"}
-                onValueChange={(value) =>
-                  onChange({ salesId: value === "ALL" ? undefined : value })
-                }
-              >
-                <SelectTrigger id="filter-sales" className="w-full">
-                  <SelectValue placeholder="Semua sales" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">Semua sales</SelectItem>
-                  {salesOptions.map((sales) => (
-                    <SelectItem key={sales.id} value={sales.id}>
-                      {sales.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Popover open={salesOpen} onOpenChange={setSalesOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    id="filter-sales"
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={salesOpen}
+                    className="w-full justify-between font-normal"
+                  >
+                    <span className="truncate">
+                      {filters.salesId
+                        ? (selectedSalesName ?? "Sales terpilih")
+                        : "Semua sales"}
+                    </span>
+                    <ChevronsUpDown
+                      aria-hidden="true"
+                      className="size-4 shrink-0 opacity-50"
+                    />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  className="w-[var(--radix-popover-trigger-width)] p-0"
+                  align="start"
+                >
+                  <Command shouldFilter={false}>
+                    <CommandInput
+                      value={salesSearch}
+                      onValueChange={setSalesSearch}
+                      placeholder="Cari nama sales..."
+                    />
+                    <CommandList>
+                      {salesQuery.isLoading ? (
+                        <div className="py-4 text-center text-sm text-muted-foreground">
+                          Mencari sales...
+                        </div>
+                      ) : (
+                        <>
+                          <CommandGroup>
+                            <CommandItem
+                              value="ALL"
+                              onSelect={() => {
+                                setSelectedSalesName(null);
+                                onChange({ salesId: undefined });
+                                setSalesOpen(false);
+                              }}
+                              className="flex items-center justify-between"
+                            >
+                              <span>Semua sales</span>
+                              <Check
+                                aria-hidden="true"
+                                className={cn(
+                                  "size-4",
+                                  !filters.salesId ? "opacity-100" : "opacity-0",
+                                )}
+                              />
+                            </CommandItem>
+                            {salesOptions.map((sales) => (
+                              <CommandItem
+                                key={sales.id}
+                                value={sales.id}
+                                onSelect={() => {
+                                  setSelectedSalesName(sales.name);
+                                  onChange({ salesId: sales.id });
+                                  setSalesOpen(false);
+                                }}
+                                className="flex items-center justify-between"
+                              >
+                                <span className="truncate">{sales.name}</span>
+                                <Check
+                                  aria-hidden="true"
+                                  className={cn(
+                                    "size-4",
+                                    filters.salesId === sales.id
+                                      ? "opacity-100"
+                                      : "opacity-0",
+                                  )}
+                                />
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                          {salesOptions.length === 0 && (
+                            <CommandEmpty>Sales tidak ditemukan.</CommandEmpty>
+                          )}
+                        </>
+                      )}
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
           )}
 
@@ -201,7 +318,10 @@ export function ActivityFilters({
                     !filters.from && !filters.to && "text-muted-foreground",
                   )}
                 >
-                  <CalendarIcon aria-hidden="true" className="size-4 shrink-0" />
+                  <CalendarIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0"
+                  />
                   <span className="truncate">{dateLabel}</span>
                 </Button>
               </PopoverTrigger>
@@ -252,7 +372,7 @@ export function ActivityFilters({
               className="w-full lg:w-auto"
             >
               <RotateCcw aria-hidden="true" className="size-4" />
-              Reset filter
+              Reset
             </Button>
           </div>
         </div>

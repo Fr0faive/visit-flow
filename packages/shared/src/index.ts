@@ -3,6 +3,15 @@ import { z } from "zod";
 export const SEGMENTS = ["B2G", "B2B"] as const;
 export const VISIT_STATUSES = ["NOT_VISITED", "VISITED"] as const;
 export const ROLES = ["ADMIN", "SALES"] as const;
+export const ACTIVITY_SORT_FIELDS = [
+  "visitDate",
+  "entityName",
+  "segment",
+  "region",
+  "status",
+  "salesName",
+] as const;
+export const SORT_ORDERS = ["asc", "desc"] as const;
 
 export const segmentSchema = z.enum(SEGMENTS, {
   error: "Segmen wajib dipilih (B2G atau B2B)",
@@ -10,10 +19,14 @@ export const segmentSchema = z.enum(SEGMENTS, {
 export const visitStatusSchema = z.enum(VISIT_STATUSES, {
   error: "Status kunjungan tidak valid",
 });
+export const activitySortBySchema = z.enum(ACTIVITY_SORT_FIELDS);
+export const sortOrderSchema = z.enum(SORT_ORDERS);
 
 export type Segment = z.infer<typeof segmentSchema>;
 export type VisitStatus = z.infer<typeof visitStatusSchema>;
 export type Role = (typeof ROLES)[number];
+export type ActivitySortBy = z.infer<typeof activitySortBySchema>;
+export type SortOrder = z.infer<typeof sortOrderSchema>;
 
 export function isValidIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -70,6 +83,8 @@ export const listActivitiesQuerySchema = z
     ),
     page: emptyToUndefined(z.coerce.number().int().min(1).optional()),
     limit: emptyToUndefined(z.coerce.number().int().min(1).max(50).optional()),
+    sortBy: emptyToUndefined(activitySortBySchema.optional()),
+    sortOrder: emptyToUndefined(sortOrderSchema.optional()),
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to, {
     path: ["to"],
@@ -168,6 +183,25 @@ export interface ListActivitiesResponse {
   data: ActivityDto[];
   summary: ActivitySummary;
   pagination: PaginationMeta;
+}
+
+export interface MonthlyVisitStat {
+  month: string; // YYYY-MM
+  visited: number;
+  notVisited: number;
+  total: number;
+}
+
+export interface SegmentVisitStat {
+  segment: Segment;
+  visited: number;
+  notVisited: number;
+  total: number;
+}
+
+export interface ActivityStatsResponse {
+  byMonth: MonthlyVisitStat[];
+  bySegment: SegmentVisitStat[];
 }
 
 export interface EntityOption {
