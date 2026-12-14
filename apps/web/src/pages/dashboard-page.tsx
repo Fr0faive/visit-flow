@@ -1,11 +1,22 @@
-import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import type { ApexOptions } from "apexcharts";
 import { ArrowRight } from "lucide-react";
+import Chart from "react-apexcharts";
+import {
+  isValidIsoDate,
+  SEGMENTS,
+  VISIT_STATUSES,
+  type ListActivitiesQuery,
+  type Segment,
+  type VisitStatus,
+} from "@visit-flow/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ActivityFilters } from "@/features/activities/activity-filters";
 import { SummaryCards } from "@/features/activities/summary-cards";
 import {
   useActivitiesQuery,
@@ -26,21 +37,174 @@ function formatMonthLabel(ym: string): string {
   return monthFormatter.format(new Date(Date.UTC(y, m - 1, 1)));
 }
 
+function parseSegment(value: string | null): Segment | undefined {
+  return SEGMENTS.includes(value as Segment) ? (value as Segment) : undefined;
+}
+
+function parseStatus(value: string | null): VisitStatus | undefined {
+  return VISIT_STATUSES.includes(value as VisitStatus)
+    ? (value as VisitStatus)
+    : undefined;
+}
+
+function parseDateParam(value: string | null): string | undefined {
+  return value && isValidIsoDate(value) ? value : undefined;
+}
+
 export function DashboardPage() {
   const { data: currentUser } = useCurrentUser();
-  const recentQuery = useActivitiesQuery({ page: 1, limit: 5 });
-  const statsQuery = useActivityStatsQuery();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     document.title = "Dashboard | Visit Flow";
   }, []);
+
+  const filters = useMemo<ListActivitiesQuery>(() => {
+    const from = parseDateParam(searchParams.get("from"));
+    const to = parseDateParam(searchParams.get("to"));
+    const validTo = from && to && from > to ? undefined : to;
+    const rawSearch = searchParams.get("search")?.trim();
+    const rawSalesId = searchParams.get("salesId")?.trim();
+
+    return {
+      segment: parseSegment(searchParams.get("segment")),
+      status: parseStatus(searchParams.get("status")),
+      from,
+      to: validTo,
+      search: rawSearch || undefined,
+      salesId:
+        currentUser?.role === "ADMIN" && rawSalesId ? rawSalesId : undefined,
+    };
+  }, [searchParams, currentUser?.role]);
+
+  const hasActiveFilters = Boolean(
+    filters.segment ||
+      filters.status ||
+      filters.from ||
+      filters.to ||
+      filters.search ||
+      filters.salesId,
+  );
+
+  const updateFilters = useCallback(
+    (patch: Partial<ListActivitiesQuery>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          const merged: ListActivitiesQuery = { ...filters, ...patch };
+
+          const setOrDelete = (key: string, val?: string) => {
+            if (val && val.trim()) {
+              next.set(key, val.trim());
+            } else {
+              next.delete(key);
+            }
+          };
+
+          setOrDelete("segment", merged.segment);
+          setOrDelete("status", merged.status);
+          setOrDelete("from", merged.from);
+          setOrDelete("to", merged.to);
+          setOrDelete("search", merged.search);
+          setOrDelete("salesId", merged.salesId);
+
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [filters, setSearchParams],
+  );
+
+  const resetFilters = useCallback(() => {
+    setSearchParams({}, { replace: true });
+  }, [setSearchParams]);
+
+  const recentQuery = useActivitiesQuery({ ...filters, page: 1, limit: 5 });
+  const statsQuery = useActivityStatsQuery(filters);
 
   if (!currentUser) return null;
 
   const recentItems = recentQuery.data?.data ?? [];
   const byMonth = statsQuery.data?.byMonth ?? [];
   const bySegment = statsQuery.data?.bySegment ?? [];
-  const maxMonthTotal = Math.max(1, ...byMonth.map((m) => m.total));
+  const topEntities = statsQuery.data?.topEntities ?? [];
+
+  const monthlyOptions: ApexOptions = {
+    chart: {
+      type: "bar",
+      stacked: true,
+      toolbar: { show: false },
+      fontFamily: "inherit",
+    },
+    colors: ["#0f766e", "#f59e0b"],
+    plotOptions: {
+      bar: { borderRadius: 4, columnWidth: "48%" },
+    },
+    dataLabels: { enabled: false },
+    xaxis: {
+      categories: byMonth.map((m) => formatMonthLabel(m.month)),
+    },
+    yaxis: {
+      labels: { formatter: (val) => String(Math.round(val)) },
+    },
+    legend: { position: "bottom" },
+  };
+
+  const monthlySeries = [
+    { name: "Sudah Dikunjungi", data: byMonth.map((m) => m.visited) },
+    { name: "Belum Dikunjungi", data: byMonth.map((m) => m.notVisited) },
+  ];
+
+  const segmentOptions: ApexOptions = {
+    chart: {
+      type: "bar",
+      stacked: true,
+      toolbar: { show: false },
+      fontFamily: "inherit",
+    },
+    colors: ["#0f766e", "#f59e0b"],
+    plotOptions: {
+      bar: { horizontal: true, borderRadius: 4, barHeight: "48%" },
+    },
+    dataLabels: { enabled: true },
+    xaxis: {
+      categories: bySegment.map((s) => s.segment),
+      labels: { formatter: (val) => String(Math.round(Number(val))) },
+    },
+    legend: { position: "bottom" },
+  };
+
+  const segmentSeries = [
+    { name: "Sudah Dikunjungi", data: bySegment.map((s) => s.visited) },
+    { name: "Belum Dikunjungi", data: bySegment.map((s) => s.notVisited) },
+  ];
+
+  const topEntitiesOptions: ApexOptions = {
+    chart: {
+      type: "bar",
+      stacked: true,
+      toolbar: { show: false },
+      fontFamily: "inherit",
+    },
+    colors: ["#0f766e", "#f59e0b"],
+    plotOptions: {
+      bar: { horizontal: true, borderRadius: 4, barHeight: "62%" },
+    },
+    dataLabels: { enabled: false },
+    xaxis: {
+      categories: topEntities.map(
+        (e) => `${e.entityName} (${e.entityType})`,
+      ),
+      labels: { formatter: (val) => String(Math.round(Number(val))) },
+    },
+    legend: { position: "bottom" },
+  };
+
+  const topEntitiesSeries = [
+    { name: "Sudah Dikunjungi", data: topEntities.map((e) => e.visited) },
+    { name: "Belum Dikunjungi", data: topEntities.map((e) => e.notVisited) },
+  ];
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
@@ -64,6 +228,14 @@ export function DashboardPage() {
         </Button>
       </div>
 
+      <ActivityFilters
+        filters={filters}
+        currentUser={currentUser}
+        onChange={updateFilters}
+        onReset={resetFilters}
+        hasActiveFilters={hasActiveFilters}
+      />
+
       <SummaryCards
         summary={recentQuery.data?.summary}
         isLoading={recentQuery.isLoading}
@@ -74,133 +246,77 @@ export function DashboardPage() {
         className="grid gap-4 lg:grid-cols-2"
       >
         <Card className="shadow-none">
-          <CardHeader className="pb-3">
+          <CardHeader className="pb-2">
             <CardTitle className="text-base">
               Realisasi Kunjungan per Bulan
             </CardTitle>
           </CardHeader>
           <CardContent>
             {statsQuery.isLoading ? (
-              <Skeleton className="h-48 w-full" />
+              <Skeleton className="h-64 w-full" />
             ) : byMonth.length === 0 ? (
-              <p className="py-12 text-center text-sm text-muted-foreground">
+              <p className="py-16 text-center text-sm text-muted-foreground">
                 Belum ada data kunjungan untuk ditampilkan.
               </p>
             ) : (
-              <figure>
-                <div
-                  className="flex h-48 items-end gap-3 pt-4"
-                  role="img"
-                  aria-label="Grafik batang realisasi kunjungan per bulan"
-                >
-                  {byMonth.map((item) => {
-                    const visitedPct = Math.round(
-                      (item.visited / maxMonthTotal) * 100,
-                    );
-                    const notVisitedPct = Math.round(
-                      (item.notVisited / maxMonthTotal) * 100,
-                    );
-                    return (
-                      <div
-                        key={item.month}
-                        className="flex flex-1 flex-col items-center gap-1.5"
-                      >
-                        <span className="text-xs font-medium tabular-nums text-muted-foreground">
-                          {item.total}
-                        </span>
-                        <div className="flex h-36 w-full max-w-12 flex-col justify-end overflow-hidden rounded-t bg-muted">
-                          {item.notVisited > 0 && (
-                            <div
-                              style={{ height: `${notVisitedPct}%` }}
-                              className="w-full bg-amber-500"
-                              title={`Belum Dikunjungi: ${item.notVisited}`}
-                            />
-                          )}
-                          {item.visited > 0 && (
-                            <div
-                              style={{ height: `${visitedPct}%` }}
-                              className="w-full bg-teal-700"
-                              title={`Sudah Dikunjungi: ${item.visited}`}
-                            />
-                          )}
-                        </div>
-                        <span className="text-[11px] text-muted-foreground">
-                          {formatMonthLabel(item.month)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <figcaption className="mt-4 flex items-center justify-center gap-5 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="size-2.5 rounded-xs bg-teal-700"
-                    />
-                    Sudah Dikunjungi
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="size-2.5 rounded-xs bg-amber-500"
-                    />
-                    Belum Dikunjungi
-                  </span>
-                </figcaption>
-              </figure>
+              <Chart
+                options={monthlyOptions}
+                series={monthlySeries}
+                type="bar"
+                height={260}
+              />
             )}
           </CardContent>
         </Card>
 
         <Card className="shadow-none">
-          <CardHeader className="pb-3">
+          <CardHeader className="pb-2">
             <CardTitle className="text-base">
               Realisasi per Segmen (B2G vs B2B)
             </CardTitle>
           </CardHeader>
           <CardContent>
             {statsQuery.isLoading ? (
-              <Skeleton className="h-48 w-full" />
+              <Skeleton className="h-64 w-full" />
             ) : bySegment.length === 0 ? (
-              <p className="py-12 text-center text-sm text-muted-foreground">
+              <p className="py-16 text-center text-sm text-muted-foreground">
                 Belum ada data segmen untuk ditampilkan.
               </p>
             ) : (
-              <div className="space-y-5 py-2">
-                {bySegment.map((seg) => {
-                  const visitedRatio =
-                    seg.total > 0
-                      ? Math.round((seg.visited / seg.total) * 100)
-                      : 0;
-                  return (
-                    <div key={seg.segment} className="space-y-2">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="font-medium text-foreground">
-                          {seg.segment}
-                        </span>
-                        <span className="tabular-nums text-muted-foreground">
-                          {seg.visited} / {seg.total} dikunjungi ({visitedRatio}
-                          %)
-                        </span>
-                      </div>
-                      <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          style={{ width: `${visitedRatio}%` }}
-                          className="bg-teal-700"
-                        />
-                        <div
-                          style={{ width: `${100 - visitedRatio}%` }}
-                          className="bg-amber-500"
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <Chart
+                options={segmentOptions}
+                series={segmentSeries}
+                type="bar"
+                height={260}
+              />
             )}
           </CardContent>
         </Card>
       </section>
+
+      <Card className="shadow-none">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base">
+            10 Entitas dengan Kunjungan Terbanyak
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {statsQuery.isLoading ? (
+            <Skeleton className="h-72 w-full" />
+          ) : topEntities.length === 0 ? (
+            <p className="py-16 text-center text-sm text-muted-foreground">
+              Belum ada data entitas untuk ditampilkan.
+            </p>
+          ) : (
+            <Chart
+              options={topEntitiesOptions}
+              series={topEntitiesSeries}
+              type="bar"
+              height={Math.max(240, topEntities.length * 36 + 60)}
+            />
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="shadow-none">
         <CardHeader className="flex flex-row items-center justify-between">

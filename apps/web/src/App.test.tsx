@@ -137,6 +137,15 @@ const server = setupServer(
         { segment: "B2G", visited: 0, notVisited: 1, total: 1 },
         { segment: "B2B", visited: 1, notVisited: 0, total: 1 },
       ],
+      topEntities: [
+        {
+          entityName: "Melati",
+          entityType: "Instansi",
+          visited: 0,
+          notVisited: 1,
+          total: 1,
+        },
+      ],
     });
   }),
 

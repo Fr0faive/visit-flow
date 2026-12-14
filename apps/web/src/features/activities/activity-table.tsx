@@ -104,7 +104,9 @@ export function ActivityTable({
         <AlertCircle aria-hidden="true" className="size-4" />
         <AlertTitle>Gagal memuat daftar kunjungan</AlertTitle>
         <AlertDescription className="mt-2 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span>{errorMessage ?? "Terjadi gangguan saat menghubungi server."}</span>
+          <span>
+            {errorMessage ?? "Terjadi gangguan saat menghubungi server."}
+          </span>
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
             <RefreshCw aria-hidden="true" className="size-4" />
             Coba lagi
@@ -124,6 +126,7 @@ export function ActivityTable({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead scope="col">No.</TableHead>
               <TableHead scope="col">Entitas</TableHead>
               <TableHead scope="col">Segmen</TableHead>
               <TableHead scope="col">Wilayah</TableHead>
@@ -210,6 +213,7 @@ export function ActivityTable({
         </caption>
         <TableHeader>
           <TableRow>
+            <TableHead scope="col">No.</TableHead>
             {renderSortHeader("Entitas", "entityName")}
             {renderSortHeader("Segmen", "segment")}
             {renderSortHeader("Wilayah", "region")}
@@ -222,7 +226,7 @@ export function ActivityTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {activities.map((activity) => {
+          {activities.map((activity, index) => {
             const isVisited = activity.status === "VISITED";
             const nextStatus: VisitStatus = isVisited
               ? "NOT_VISITED"
@@ -231,6 +235,11 @@ export function ActivityTable({
 
             return (
               <TableRow key={activity.id}>
+                <TableCell>
+                  {((pagination?.page ?? 1) - 1) * (pagination?.limit ?? 0) +
+                    index +
+                    1}
+                </TableCell>
                 <TableCell className="whitespace-normal">
                   <div className="font-medium text-foreground">
                     {activity.entityName}
@@ -251,7 +260,9 @@ export function ActivityTable({
                     {activity.segment}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-foreground">{activity.region}</TableCell>
+                <TableCell className="text-foreground">
+                  {activity.region}
+                </TableCell>
                 <TableCell className="tabular-nums text-foreground">
                   {formatDisplayDate(activity.visitDate)}
                 </TableCell>
@@ -303,8 +314,14 @@ export function ActivityTable({
       {pagination && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm">
           <p className="text-muted-foreground tabular-nums">
-            Halaman <span className="font-medium text-foreground">{pagination.page}</span>{" "}
-            dari <span className="font-medium text-foreground">{pagination.totalPages}</span>{" "}
+            Halaman{" "}
+            <span className="font-medium text-foreground">
+              {pagination.page}
+            </span>{" "}
+            dari{" "}
+            <span className="font-medium text-foreground">
+              {pagination.totalPages}
+            </span>{" "}
             ({pagination.total} data)
           </p>
           <div className="flex items-center gap-2">

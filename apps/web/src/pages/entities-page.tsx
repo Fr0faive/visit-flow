@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { EntityOption, Segment } from "@visit-flow/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -208,6 +215,7 @@ export function EntitiesPage() {
             </caption>
             <TableHeader>
               <TableRow>
+                <TableHead scope="col">No.</TableHead>
                 <TableHead scope="col">Nama Entitas</TableHead>
                 <TableHead scope="col">Jenis</TableHead>
                 <TableHead scope="col">Segmen</TableHead>
@@ -220,8 +228,9 @@ export function EntitiesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((entity) => (
+              {items.map((entity, index) => (
                 <TableRow key={entity.id}>
+                  <TableCell>{index + 1}</TableCell>
                   <TableCell className="font-medium text-foreground">
                     {entity.name}
                   </TableCell>

@@ -103,11 +103,11 @@ export class ActivitiesService {
     };
   }
 
-  async getStats(currentUser: UserDto): Promise<ActivityStatsResponse> {
-    const ownerFilter =
-      currentUser.role === "ADMIN"
-        ? undefined
-        : eq(activities.salesId, currentUser.id);
+  async getStats(
+    query: ListActivitiesQuery,
+    currentUser: UserDto,
+  ): Promise<ActivityStatsResponse> {
+    const whereClause = buildActivityWhere(query, currentUser);
 
     const monthExpr = sql<string>`to_char(${activities.visitDate}, 'YYYY-MM')`;
 
@@ -119,7 +119,7 @@ export class ActivitiesService {
         total: sql<number>`count(*)::int`,
       })
       .from(activities)
-      .where(ownerFilter)
+      .where(whereClause)
       .groupBy(monthExpr)
       .orderBy(monthExpr);
 
@@ -131,11 +131,26 @@ export class ActivitiesService {
         total: sql<number>`count(*)::int`,
       })
       .from(activities)
-      .where(ownerFilter)
+      .where(whereClause)
       .groupBy(activities.segment)
       .orderBy(activities.segment);
 
-    return { byMonth, bySegment };
+    const totalExpr = sql<number>`count(*)::int`;
+    const topEntities = await this.db
+      .select({
+        entityName: activities.entityName,
+        entityType: activities.entityType,
+        visited: sql<number>`count(*) filter (where ${activities.status} = 'VISITED')::int`,
+        notVisited: sql<number>`count(*) filter (where ${activities.status} = 'NOT_VISITED')::int`,
+        total: totalExpr,
+      })
+      .from(activities)
+      .where(whereClause)
+      .groupBy(activities.entityName, activities.entityType)
+      .orderBy(desc(totalExpr), activities.entityName)
+      .limit(10);
+
+    return { byMonth, bySegment, topEntities };
   }
 
   async create(

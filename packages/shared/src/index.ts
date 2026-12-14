@@ -199,9 +199,18 @@ export interface SegmentVisitStat {
   total: number;
 }
 
+export interface TopEntityVisitStat {
+  entityName: string;
+  entityType: string;
+  visited: number;
+  notVisited: number;
+  total: number;
+}
+
 export interface ActivityStatsResponse {
   byMonth: MonthlyVisitStat[];
   bySegment: SegmentVisitStat[];
+  topEntities: TopEntityVisitStat[];
 }
 
 export interface EntityOption {

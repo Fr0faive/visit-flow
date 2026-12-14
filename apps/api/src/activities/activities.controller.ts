@@ -39,8 +39,12 @@ export class ActivitiesController {
   }
 
   @Get("stats")
-  stats(@CurrentUser() user: UserDto): Promise<ActivityStatsResponse> {
-    return this.activitiesService.getStats(user);
+  stats(
+    @Query(new ZodValidationPipe(listActivitiesQuerySchema))
+    query: ListActivitiesQuery,
+    @CurrentUser() user: UserDto,
+  ): Promise<ActivityStatsResponse> {
+    return this.activitiesService.getStats(query, user);
   }
 
   @Post()

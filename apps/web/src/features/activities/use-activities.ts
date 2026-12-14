@@ -37,10 +37,14 @@ export function useActivitiesQuery(query: ListActivitiesQuery) {
   });
 }
 
-export function useActivityStatsQuery() {
+export function useActivityStatsQuery(query: ListActivitiesQuery) {
+  const qs = buildActivitiesSearchString(query);
   return useQuery<ActivityStatsResponse>({
-    queryKey: ["activities", "stats"],
-    queryFn: () => apiFetch<ActivityStatsResponse>("/api/activities/stats"),
+    queryKey: ["activities", "stats", query],
+    queryFn: () =>
+      apiFetch<ActivityStatsResponse>(
+        qs ? `/api/activities/stats?${qs}` : "/api/activities/stats",
+      ),
   });
 }
 
