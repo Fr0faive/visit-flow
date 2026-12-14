@@ -84,6 +84,7 @@ visit-flow/
 - **Turborepo + `packages/shared`**: Schema validasi Zod dan tipe DTO ditulis sekali lalu dipakai bersama oleh NestJS (validasi request) dan React Hook Form (validasi form), sehingga aturan validasi dan pesan error selalu sinkron.
 - **NestJS**: Struktur modular (`auth`, `users`, `entities`, `activities`), global `APP_GUARD` / `APP_FILTER`, dan dependency injection mempermudah pengamanan endpoint secara konsisten.
 - **Drizzle ORM + PostgreSQL**: Ringan, type-safe, dan query relasional (`JOIN entities` & `users`), filter, sorting, pagination, serta agregasi `summary`/`stats` dieksekusi langsung di database.
+- **React + Vite**: Lebih ringan dan cocok untuk microservice.
 - **shadcn/ui + Tailwind CSS + ApexCharts**: Komponen UI berada langsung di repository (`apps/web/src/components/ui`) dan visualisasi statistik menggunakan `react-apexcharts`.
 - **TanStack Query**: Mengelola server state, cache invalidation setelah mutasi, serta state loading, error, dan refetch secara rapi.
 - **Vitest**: Satu test runner cepat untuk frontend (`jsdom` + Testing Library + MSW) dan backend (`unplugin-swc` + Supertest).
