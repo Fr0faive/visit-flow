@@ -204,6 +204,11 @@ export function DashboardPage() {
       ),
       labels: { formatter: (val) => String(Math.round(Number(val))) },
     },
+    yaxis: {
+      labels: {
+        maxWidth: 140,
+      },
+    },
     legend: { position: "bottom" },
   };
 
@@ -213,7 +218,7 @@ export function DashboardPage() {
   ];
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -251,13 +256,13 @@ export function DashboardPage() {
         aria-label="Grafik statistik kunjungan"
         className="grid gap-4 lg:grid-cols-2"
       >
-        <Card className="shadow-none">
+        <Card className="min-w-0 shadow-none">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">
               Realisasi Kunjungan per Bulan
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="min-w-0">
             {statsQuery.isLoading ? (
               <Skeleton className="h-64 w-full" />
             ) : byMonth.length === 0 ? (
@@ -265,23 +270,26 @@ export function DashboardPage() {
                 Belum ada data kunjungan untuk ditampilkan.
               </p>
             ) : (
-              <Chart
-                options={monthlyOptions}
-                series={monthlySeries}
-                type="line"
-                height={260}
-              />
+              <div className="w-full min-w-0 overflow-hidden">
+                <Chart
+                  options={monthlyOptions}
+                  series={monthlySeries}
+                  type="line"
+                  width="100%"
+                  height={240}
+                />
+              </div>
             )}
           </CardContent>
         </Card>
 
-        <Card className="shadow-none">
+        <Card className="min-w-0 shadow-none">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">
               Realisasi per Segmen (B2G vs B2B)
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="min-w-0">
             {statsQuery.isLoading ? (
               <Skeleton className="h-64 w-full" />
             ) : bySegment.length === 0 ? (
@@ -289,24 +297,27 @@ export function DashboardPage() {
                 Belum ada data segmen untuk ditampilkan.
               </p>
             ) : (
-              <Chart
-                options={segmentOptions}
-                series={segmentSeries}
-                type="bar"
-                height={260}
-              />
+              <div className="w-full min-w-0 overflow-hidden">
+                <Chart
+                  options={segmentOptions}
+                  series={segmentSeries}
+                  type="bar"
+                  width="100%"
+                  height={240}
+                />
+              </div>
             )}
           </CardContent>
         </Card>
       </section>
 
-      <Card className="shadow-none">
+      <Card className="min-w-0 shadow-none">
         <CardHeader className="pb-2">
           <CardTitle className="text-base">
             10 Entitas dengan Kunjungan Terbanyak
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-w-0">
           {statsQuery.isLoading ? (
             <Skeleton className="h-72 w-full" />
           ) : topEntities.length === 0 ? (
@@ -314,12 +325,15 @@ export function DashboardPage() {
               Belum ada data entitas untuk ditampilkan.
             </p>
           ) : (
-            <Chart
-              options={topEntitiesOptions}
-              series={topEntitiesSeries}
-              type="bar"
-              height={Math.max(240, topEntities.length * 36 + 60)}
-            />
+            <div className="w-full min-w-0 overflow-hidden">
+              <Chart
+                options={topEntitiesOptions}
+                series={topEntitiesSeries}
+                type="bar"
+                width="100%"
+                height={Math.max(240, topEntities.length * 36 + 60)}
+              />
+            </div>
           )}
         </CardContent>
       </Card>

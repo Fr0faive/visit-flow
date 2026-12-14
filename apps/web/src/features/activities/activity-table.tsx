@@ -205,7 +205,7 @@ export function ActivityTable({
       tabIndex={0}
       role="region"
       aria-labelledby="activities-table-caption"
-      className="rounded-lg border bg-card focus-visible:outline-2 focus-visible:outline-ring"
+      className="w-full overflow-x-auto rounded-lg border bg-card focus-visible:outline-2 focus-visible:outline-ring"
     >
       <Table>
         <caption id="activities-table-caption" className="sr-only">
@@ -291,6 +291,7 @@ export function ActivityTable({
                     size="sm"
                     variant={isVisited ? "outline" : "default"}
                     disabled={isRowPending}
+                    className="min-h-11 sm:min-h-0"
                     onClick={() => onToggleStatus(activity, nextStatus)}
                     aria-label={
                       isVisited
@@ -329,6 +330,7 @@ export function ActivityTable({
               type="button"
               variant="outline"
               size="sm"
+              className="min-h-11 sm:min-h-0"
               disabled={pagination.page <= 1}
               onClick={() => onPageChange(pagination.page - 1)}
             >
@@ -339,6 +341,7 @@ export function ActivityTable({
               type="button"
               variant="outline"
               size="sm"
+              className="min-h-11 sm:min-h-0"
               disabled={pagination.page >= pagination.totalPages}
               onClick={() => onPageChange(pagination.page + 1)}
             >

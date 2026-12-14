@@ -167,4 +167,4 @@ Format error konsisten untuk validasi dan bisnis error:
 
 ## Pengungkapan Penggunaan AI
 
-Proyek ini dikembangkan dengan bantuan asisten AI (~70% implementasi boilerplate, modul CRUD/filter NestJS, komponen UI berbasis shadcn/ui + ApexCharts, serta penyusunan test case Vitest + MSW + Supertest), sementara perancangan arsitektur, struktur monorepo, skema database, review logika otorisasi/tanggal, serta verifikasi akhir dilakukan dan dipahami penuh oleh pengembang.
+Proyek ini dikembangkan dengan bantuan asisten AI (~60% implementasi boilerplate, modul CRUD/filter NestJS, komponen UI berbasis shadcn/ui + ApexCharts, serta penyusunan test case Vitest + MSW + Supertest), sementara perancangan arsitektur, struktur monorepo, skema database, review logika otorisasi/tanggal, serta verifikasi akhir dilakukan dan dipahami penuh oleh pengembang.

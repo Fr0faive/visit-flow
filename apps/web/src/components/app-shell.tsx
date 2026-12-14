@@ -48,7 +48,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Button
           type="button"
           variant="outline"
-          size="icon-sm"
+          size="sm"
+          className="min-h-11"
           aria-expanded={mobileOpen}
           aria-controls="sidebar-nav"
           aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
@@ -59,6 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : (
             <Menu aria-hidden="true" className="size-4" />
           )}
+          <span>Menu</span>
         </Button>
       </header>
 
