@@ -22,6 +22,13 @@
       "when": 1797239273287,
       "tag": "0002_majestic_impossible_man",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797242200127,
+      "tag": "0003_loving_zaladane",
+      "breakpoints": true
     }
   ]
 }

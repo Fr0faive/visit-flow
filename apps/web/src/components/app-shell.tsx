@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, adminOnly: false },
   { to: "/activities", label: "Aktivitas", icon: ClipboardList, end: false, adminOnly: false },
-  { to: "/entities", label: "Entitas", icon: Building2, end: false, adminOnly: false },
+  { to: "/entities", label: "Entitas", icon: Building2, end: false, adminOnly: true },
   { to: "/users", label: "Pengguna", icon: Users, end: false, adminOnly: true },
 ] as const;
 

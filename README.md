@@ -181,8 +181,10 @@ Format error konsisten untuk validasi dan bisnis error:
 
 1. **Kolom `visitDate` bertipe `date` (`YYYY-MM-DD`), bukan `timestamp`**:
    Filter rentang tanggal inklusif (`visitDate >= from AND visitDate <= to`) bebas dari pergeseran jam akibat perbedaan zona waktu (WIB UTC+7 vs UTC). Di frontend, tanggal dari komponen kalender juga diformat memakai komponen tanggal lokal (`getFullYear`, `getMonth`, `getDate`), bukan `.toISOString()`.
-2. **Relasi `activities.entityId` ke `entities.id`**:
-   Tabel `activities` menyimpan `entityId` (FK `NOT NULL`, `onDelete: "cascade"`) tanpa duplikasi kolom snapshot, dan melakukan `JOIN` ke `entities` saat membaca, memfilter, mengurutkan, atau menghitung statistik.
+2. **Soft Delete Entitas & Penggabungan Riwayat (`entities.archivedAt`)**:
+   - `DELETE /api/entities/:id` melakukan soft delete (`archivedAt = now()`), bukan hapus permanen, sehingga riwayat kunjungan (`activities.entityId`) tetap utuh.
+   - `GET /api/entities?segment&search` **selalu menggabungkan** master aktif (`archivedAt IS NULL`) dengan entitas arsip (`archivedAt IS NOT NULL`) yang masih memiliki minimal satu kunjungan, lalu melakukan deduplikasi berdasarkan `lower(trim(name)) + type` dengan prioritas `master` menang dan urutan `master` lebih dulu.
+   - Aturan visibilitas & validasi per role: `SALES` hanya melihat dan dapat memilih entitas arsip yang pernah ia kunjungi sendiri (mencegah sales memilih entitas arsip milik sales lain; `422` jika dipaksa via API), sedangkan `ADMIN` dapat melihat semua entitas arsip yang memiliki riwayat kunjungan.
 3. **Otorisasi & Refresh Token Rotation**:
    Guard global (`JwtAuthGuard`) aktif di semua endpoint secara default kecuali rute bertanda `@Public()`. Role `SALES` hanya dapat melihat dan mengubah aktivitas miliknya sendiri (`404` jika mencoba `PATCH` aktivitas milik sales lain). Refresh token disimpan sebagai hash SHA-256 di tabel `refresh_tokens` dan dirotasi setiap kali `/api/auth/refresh` dipanggil.
 4. **Tanggal kunjungan di masa lalu (`visitDate`)**:

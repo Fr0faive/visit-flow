@@ -263,6 +263,11 @@ export function CreateActivityDialog({
                                 <div className="min-w-0">
                                   <div className="truncate font-medium">
                                     {entity.name} ({entity.type})
+                                    {entity.source === "history" && (
+                                      <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                                        (diarsipkan)
+                                      </span>
+                                    )}
                                   </div>
                                   <div className="text-xs text-muted-foreground">
                                     {entity.segment} • {entity.region}

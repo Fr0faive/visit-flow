@@ -145,6 +145,15 @@ describe("Shared Zod validation & Service guards", () => {
           }),
         }),
       }),
+      selectDistinct: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              orderBy: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        }),
+      }),
     };
 
     const service = new EntitiesService(mockDb as never);

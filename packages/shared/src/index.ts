@@ -66,6 +66,7 @@ export const createActivitySchema = z.object({
     .string({ error: "Entitas wajib dipilih" })
     .trim()
     .min(1, "Entitas wajib dipilih"),
+  segment: segmentSchema.optional(),
   visitDate: isoDate,
 });
 
@@ -293,6 +294,7 @@ export interface EntityOption {
   segment: Segment;
   region: string;
   source: "master" | "history";
+  archivedAt?: string | null;
 }
 
 export interface ListEntitiesResponse {

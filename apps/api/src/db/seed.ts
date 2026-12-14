@@ -112,6 +112,22 @@ async function seed() {
       segment: "B2B",
       region: "Medan",
     },
+    {
+      id: "ent-008",
+      name: "Klinik Harapan",
+      type: "Klinik",
+      segment: "B2B",
+      region: "Bogor",
+      archivedAt: new Date(),
+    },
+    {
+      id: "ent-009",
+      name: "Balai Arsip",
+      type: "Instansi",
+      segment: "B2G",
+      region: "Jakarta Barat",
+      archivedAt: new Date(),
+    },
   ];
 
   await db.insert(schema.entities).values(seedEntities).onConflictDoNothing();
@@ -176,6 +192,29 @@ async function seed() {
       status: "NOT_VISITED",
       salesId: sales2.id,
       visitedAt: null,
+    },
+    // 2 kunjungan untuk entitas yang diarsipkan (ent-008)
+    {
+      entityId: "ent-008",
+      visitDate: formatDateOffset(today, -25),
+      status: "VISITED",
+      salesId: sales1.id,
+      visitedAt: new Date(),
+    },
+    {
+      entityId: "ent-008",
+      visitDate: formatDateOffset(today, -10),
+      status: "NOT_VISITED",
+      salesId: sales2.id,
+      visitedAt: null,
+    },
+    // 1 kunjungan entitas arsip hanya untuk sales 1
+    {
+      entityId: "ent-009",
+      visitDate: formatDateOffset(today, -18),
+      status: "VISITED",
+      salesId: sales1.id,
+      visitedAt: new Date(),
     },
   ];
 
