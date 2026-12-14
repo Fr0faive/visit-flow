@@ -199,9 +199,30 @@ export interface ApiFieldError {
   message: string;
 }
 
-export interface ApiErrorResponse {
+export interface ApiMeta {
+  timestamp: string;
+  path?: string;
+  pagination?: PaginationMeta;
+  summary?: ActivitySummary;
+}
+
+export interface ApiSuccessResponse<T = unknown> {
+  meta: ApiMeta;
+  data: T;
   message: string;
-  errors?: ApiFieldError[];
+  messageCode: string;
+}
+
+export interface ApiErrorDetail {
+  code: string;
+  statusCode: number;
+  fields?: ApiFieldError[];
+}
+
+export interface ApiErrorResponse {
+  error: ApiErrorDetail;
+  message: string;
+  meta: ApiMeta;
 }
 
 export interface ActivityDto {

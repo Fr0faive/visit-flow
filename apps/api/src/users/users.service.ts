@@ -15,12 +15,9 @@ import type {
   UserDto,
   UserListItem,
 } from "@visit-flow/shared";
+import { escapeLike } from "../common/sql.utils";
 import { DB, type Database } from "../db/db.module";
 import { users } from "../db/schema";
-
-function escapeLike(value: string): string {
-  return value.replace(/[%_\\]/g, "\\$&");
-}
 
 @Injectable()
 export class UsersService {
